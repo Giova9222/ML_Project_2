@@ -1,0 +1,10 @@
+numpy
+scipy
+pandas
+matplotlib
+pyyaml
+ruamel.yaml
+h5py
+tensorflow>=2.16   # CASCADE baseline (Keras 3)
+torch>=2.2         # transformer
+jupyter
