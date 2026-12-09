@@ -1,10 +1,11 @@
 numpy
 scipy
-pandas
 matplotlib
-pyyaml
-ruamel.yaml
 h5py
+pyyaml             # data download helper (src/cascade_data)
+ruamel.yaml        # CASCADE model configs
 tensorflow>=2.16   # CASCADE baseline (Keras 3)
 torch>=2.2         # transformer
-jupyter
+# MOMENT baseline only (moment_frame_probe.py): pip install transformers && pip install --no-deps momentfm
+# (its pinned dependencies clash with the versions above; on Python 3.9 its files need
+# `from __future__ import annotations` at the top)

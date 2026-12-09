@@ -1,0 +1,271 @@
+\documentclass[10pt,conference,compsocconf]{IEEEtran}
+
+\usepackage{hyperref}
+\usepackage{graphicx}   % For figure environment
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{xcolor}
+
+% placeholders for what is still missing
+\newcommand{\todo}[1]{\textcolor{red}{[#1]}}
+
+\begin{document}
+\title{Spike Inference from Calcium Imaging with a Window Transformer:\\ a Fair Comparison with CASCADE}
+
+\author{
+  Marco Valerio Marmo, Isaia Mossi, Giovanni Nostro\\
+  \textit{CS-433 Machine Learning, EPFL, Switzerland}
+}
+
+\maketitle
+
+\begin{abstract}
+CASCADE, a convolutional network trained on a large ground-truth database, is the reference method for inferring
+spike rates from calcium imaging. We train a small transformer that reads a 2-second window of $\Delta F/F$ and
+predicts the spike rate at its centre, trained with CASCADE's own preprocessing and data budget (5M windows per
+noise level) on the same neurons as CASCADE, which we retrain in every fold. In a 4-fold cross-validation over all
+233 GCaMP6 and GCaMP8 neurons of the database, our model is slightly but consistently better than CASCADE
+(correlation 0.8456 vs 0.8366, higher in every fold, paired difference $+0.0089 \pm 0.0031$), with the gain coming
+mostly from GCaMP8 ($+0.0155 \pm 0.0070$), and has a lower MSE in every fold. On recordings noisier than any seen
+in training, CASCADE degrades sharply and the gap grows to $+0.050$. A frozen time-series foundation model (MOMENT) with a linear read-out reaches a clearly lower
+correlation (0.7903).
+\end{abstract}
+
+% =====================================================================
+\section{Introduction}
+
+Calcium imaging is the main technique for recording large neuronal populations in behaving animals. Indicators
+such as GCaMP6~\cite{chen2013} and GCaMP8~\cite{zhang2023} fluoresce when calcium enters the cell after an action
+potential, but the transient rises and decays over hundreds of milliseconds and is corrupted by shot noise.
+Recovering when, and how many, spikes occurred is an inverse problem whose quality limits every downstream analysis.
+
+CASCADE~\cite{rupprecht2021} solves it with a small convolutional network trained on recordings in which calcium
+imaging and electrophysiology were acquired simultaneously. It resamples all recordings to a common frame rate and
+adds artificial noise, so that one model per noise level applies to new data without retraining.
+
+We ask whether a transformer trained on the same data, with the same preprocessing, can do better. Our contributions are: (i)~a
+small window transformer with a noise-level token, trained on CASCADE's own preprocessing; (ii)~a fair evaluation,
+with CASCADE retrained on the same neurons and a 4-fold cross-validation over all GCaMP6 and GCaMP8 neurons;
+(iii)~a comparison
+with a frozen time-series foundation model, MOMENT~\cite{goswami2024}.
+
+% =====================================================================
+\section{Data and evaluation protocol}
+
+\textbf{Ground truth.} We use the CASCADE database~\cite{rupprecht2021}: 25 datasets (DS02--DS21, DS28--DS32),
+about 376 neurons with simultaneous $\Delta F/F$ and electrophysiologically recorded spikes, covering synthetic dyes
+(OGB-1, Cal520), GCaMP5/6f/6s/7f/8f/8m/8s, XCaMP and red indicators, in mouse and zebrafish.
+
+\textbf{Preprocessing.} The training data of both models is produced by CASCADE's own preprocessing function, from
+the same training neurons: recordings are resampled to 7.5\,Hz, Gaussian noise is added to reach noise levels 2--7
+(CASCADE's setting for 7.5\,Hz; its measure is the median absolute frame-to-frame change divided by $\sqrt{f_s}$, in
+\%), and the spike train is smoothed with a Gaussian ($\sigma = 0.2$\,s) to give the target rate. Each dataset
+contributes the same number of samples per noise level, and each noise level is capped at 5M windows, CASCADE's
+default, for both models. Only the window length differs: 64 frames for CASCADE (its
+default), 16 for the transformer. Test recordings are resampled to 7.5\,Hz and scored at their natural noise
+level. We keep CASCADE's training range for both models; since 23\% of the test trials lie outside it, this
+also measures how each model handles noise levels never seen in training (Section~\ref{sec:noise}).
+
+\textbf{Cross-validation.} All 25 datasets are used for training. Test and validation neurons come from the GCaMP6
+and GCaMP8 datasets, the indicators most used in practice, which span two kinetic regimes (GCaMP8 is faster and more
+sensitive). The neurons of every GCaMP6 V1 dataset (DS09--DS16) and every GCaMP8 dataset (DS30--DS32) are shuffled
+once (seed 0) and cut into four quarters; in fold $k$, quarter $k$ is the test set (53--63 neurons). Validation
+uses 10\% of the remaining neurons of DS11 (6f), DS13 (6s), DS30 (8f) and DS31 (8m), i.e.\ 13 neurons; all other
+neurons (about 80\%) are used for training. Over the four folds each of the 233 GCaMP6/8 neurons (116 GCaMP6,
+117 GCaMP8) is tested exactly once, and CASCADE is retrained from scratch in every fold on the same training
+neurons. The split is by neuron, so a test neuron is never seen in training; since test datasets are also
+represented in training, the protocol measures generalisation to new neurons, not to new laboratories.
+
+\textbf{Metrics.} The main metric is the Pearson correlation between predicted and smoothed true rate, per neuron
+(trials concatenated), averaged over neurons~\cite{rupprecht2021,berens2018}; 32 frames are discarded at each end
+of every trial. MSE on the rate measures amplitude, which correlation ignores. We report mean $\pm$ sample standard
+deviation over folds and, since all models are scored on the same neurons, the \emph{paired} difference to
+CASCADE, whose spread is much smaller.
+
+% =====================================================================
+\section{Methods}
+
+\begin{table*}[t]
+  \centering
+  \caption{4-fold cross-validation, 233 test neurons (116 GCaMP6, 117 GCaMP8). Correlation per neuron, mean $\pm$
+           std over folds; MSE: median over folds. Last row: paired difference on the same test neurons.}
+  \label{tab:main}
+  \begin{tabular}{lcccc}
+    \toprule
+    Model & All & GCaMP6 & GCaMP8 & MSE \\
+    \midrule
+    CASCADE                  & $0.8366 \pm 0.0062$ & $0.8497 \pm 0.0149$ & $0.8229 \pm 0.0227$ & 0.0624 \\
+    MOMENT (frozen) + ridge  & $0.7903 \pm 0.0063$ & $0.7734 \pm 0.0142$ & $0.8069 \pm 0.0105$ & \textbf{0.0571} \\
+    Transformer              & $\mathbf{0.8456} \pm 0.0044$ & $\mathbf{0.8523} \pm 0.0143$ & $\mathbf{0.8383} \pm 0.0177$ & 0.0572 \\
+    \midrule
+    Transformer $-$ CASCADE  & $+0.0089 \pm 0.0031$ & $+0.0025 \pm 0.0014$ & $+0.0155 \pm 0.0070$ & \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/results_overview.pdf}
+  \caption{Correlation gain of the transformer over CASCADE, overall and per indicator (4-fold cross-validation).
+           Bars: mean over folds of the difference to CASCADE on the same test neurons; error bars: std over folds;
+           zero means equal to CASCADE.}
+  \label{fig:results}
+\end{figure}
+
+
+\textbf{Window transformer.} For every frame $t$ the model reads 16 frames of $\Delta F/F$ centred on $t$ (2.1\,s)
+and predicts the rate at $t$; sliding the window gives the full prediction. A convolutional stem (two Conv1d
+layers, kernel 5, GELU) maps each frame to a $d=64$ token, capturing the local rise and decay of the transient.
+Sinusoidal positions are added, and the recording's noise level is projected to an extra \emph{noise token}, so that
+one model covers all noise levels (CASCADE trains one per level). Three pre-norm transformer encoder
+layers~\cite{vaswani2017} (8 heads, feed-forward $4d$, dropout 0.2) follow, and a linear head on the centre token
+gives the rate, with a leaky ReLU (slope 0.01) during training and a ReLU at prediction. The model has about 0.2M
+parameters. In preliminary experiments, windows of 128 frames were far worse than 16--40 frames, consistent with
+the transient being a local event.
+
+\textbf{Training.} MSE loss, AdamW (learning rate $10^{-4}$, weight decay 0.05), gradient clipping at 1.0, batch
+1024, bf16. Each batch is augmented with a gain $g \in [0.6, 1.6]$, an offset in $[-0.1, 0.1]$ and Gaussian noise
+$\sigma \le 0.05$; the noise token is updated to $n' = \sqrt{(n\,g)^2 + (34.8\,\sigma)^2}$. We keep an exponential
+moving average of the weights (decay 0.996), evaluate it on the validation neurons every 900 steps, stop at the
+first check that does not improve and keep the best checkpoint. Five members are trained on bootstrap batches
+(drawn with replacement) and averaged. Each member samples from the capped pool (30M windows over the six noise
+levels), but early stopping ends training after 4--11M windows, 12--37\% of one epoch.
+
+\textbf{Baselines.} CASCADE is used unmodified with its default configuration (apart from three NumPy~2/SciPy
+import fixes that change no result): one ensemble of five networks per noise level, each trained for 10 epochs on at
+most 5M windows, its default cap; each test trace is predicted by the ensemble of the closest noise level. It runs
+in a separate process. As a general-purpose reference, MOMENT-1-base~\cite{goswami2024}, a
+125M-parameter transformer pretrained on public time series, embeds 512-frame inputs as patches of 8 frames; we run
+it 8 times on the trace shifted by 0--7 frames to obtain one embedding per frame. MOMENT stays frozen and a ridge
+regression on its embeddings predicts the rate (strength picked on the validation neurons among
+$\lambda \in \{10^{-2}, \dots, 10^{4}\}$), trained on the same CASCADE-preprocessed traces.
+
+% =====================================================================
+\section{Results}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/example_trace.pdf}
+  \caption{A whole test trial (GCaMP8m neuron, DS31, 164\,s), chosen as representative: its correlations
+  (transformer 0.85, CASCADE 0.84) are close to the averages over all test neurons. Top: $\Delta F/F$; bottom: spike
+  rates. Gray: ground-truth rate (smoothed spike train); ticks: true spikes.}
+  \label{fig:traces}
+\end{figure*}
+
+
+\subsection{Transformer vs CASCADE}
+The transformer is slightly better than CASCADE (Table~\ref{tab:main}): paired difference $+0.0089 \pm 0.0031$,
+positive in all four folds. The gain comes mostly from GCaMP8 ($+0.0155 \pm 0.0070$); on GCaMP6 it is small
+($+0.0025 \pm 0.0014$) but positive in every fold. By indicator (Fig.~\ref{fig:results}, Table~\ref{tab:subtype}),
+it is largest on GCaMP8f ($+0.0288 \pm 0.0183$), the fastest indicator, and slightly negative on GCaMP6s
+($-0.0040 \pm 0.0036$). Our MSE is lower in every fold, by 4--12\% in three of them; in the fourth, CASCADE strongly
+overestimated a few GCaMP8s neurons (MSE 1.55 on DS32, against 0.18 for the transformer), so we report the median.
+Without the 5M cap (about 12M windows per noise level) the transformer reaches $0.8443 \pm 0.0054$
+($+0.0076 \pm 0.0020$ over CASCADE): restricting it to CASCADE's data budget does not hurt it. Training is also faster end to end: early stopping ends the five members after 30--49M windows per
+fold, against 1.5 billion for CASCADE's 30 networks (6 noise levels $\times$ 5, 10 epochs each). On one L40S GPU,
+building the training windows and training take about 43\,min per fold for CASCADE and at most 16--20\,min for the
+transformer (an upper bound: this time also includes predicting the test set with both models).
+
+\begin{table}[t]
+  \centering
+  \caption{Correlation per neuron by indicator, pooled over the four folds.}
+  \label{tab:subtype}
+  \small
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{lccccc}
+    \toprule
+    Model & 6f & 6s & 8f & 8m & 8s \\
+    $n$ neurons & 59 & 57 & 36 & 42 & 39 \\
+    \midrule
+    CASCADE     & 0.8406 & \textbf{0.8606} & 0.7733 & 0.8428 & 0.8455 \\
+    MOMENT      & 0.7524 & 0.7950 & 0.7461 & 0.8086 & \textbf{0.8604} \\
+    Transformer & \textbf{0.8496} & 0.8563 & \textbf{0.8021} & \textbf{0.8495} & 0.8587 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Frozen foundation model}
+MOMENT's correlation is clearly lower (Table~\ref{tab:main}): $-0.0463 \pm 0.0021$ below CASCADE, mostly on GCaMP6
+($0.7734$ vs $0.8497$). Its MSE is as low as the transformer's, because the ridge read-out minimises exactly this loss and
+shrinks predictions toward the mean, which is cheap on the 94\% of frames without a spike; it does not reproduce
+the timing and shape of the rate. MOMENT also normalises each input window, discarding the absolute $\Delta F/F$
+amplitude that separates one spike from several. It still detects which frames contain a spike as well as CASCADE
+(ROC AUC with the predicted rate as score, mean over folds: 0.900 vs 0.898; transformer 0.905).
+
+\subsection{Noise levels outside the training range}\label{sec:noise}
+Both models are trained on noise levels 2--7 only, but test recordings are scored at their natural noise level
+(Table~\ref{tab:noise}; three broken recordings with noise above 50 are excluded). Below the range, on cleaner
+recordings, the transformer and CASCADE are equal. Inside it, the transformer is ahead by $+0.0051 \pm 0.0031$. Above
+it, CASCADE drops to 0.767 while the transformer keeps 0.817: the paired difference rises to $+0.050 \pm 0.016$,
+positive in every fold and on 29 of the 33 neurons. MOMENT shows the same robustness (0.813 above the range, higher
+than on the training range), so the gap is mostly CASCADE degrading rather than the transformer excelling: CASCADE
+predicts each trace with the ensemble of the closest training level and has to extrapolate, while the two models
+that cover all levels with a single network, informed by a noise token or by per-window normalisation, degrade
+more gracefully. These trials are only 10\% of the test set, so the gain inside the training range remains the
+main result.
+
+\begin{table}[t]
+  \centering
+  \caption{Correlation per neuron by noise level of the test trial, 4-fold cross-validation. Training covers
+           levels 2--7. Last column: paired difference to CASCADE, mean $\pm$ std over folds.}
+  \label{tab:noise}
+  \small
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{lccccc}
+    \toprule
+    Noise level & trials & CASCADE & MOMENT & Transf. & Transf. $-$ CASCADE \\
+    \midrule
+    below 2 & 84  & 0.873 & 0.777 & \textbf{0.874} & $+0.000 \pm 0.009$ \\
+    2--7    & 512 & 0.842 & 0.796 & \textbf{0.847} & $+0.005 \pm 0.003$ \\
+    above 7 & 65  & 0.767 & 0.813 & \textbf{0.817} & $+0.050 \pm 0.016$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Example predictions}
+Figure~\ref{fig:traces} shows a whole test trial whose correlations are close to the averages. Both models detect
+the same transients and differ mainly in the height of individual events, in both directions. Single traces are
+therefore not a reliable way to rank the models; Table~\ref{tab:main} is.
+
+% =====================================================================
+\section{Discussion}
+
+\textbf{Main findings.} With the same information and the same data budget, a small transformer trained on
+CASCADE's protocol is slightly but consistently better than CASCADE, mostly thanks to GCaMP8, the newest and fastest indicator family, and is more robust to noise levels outside the
+training range. During development, the number and diversity of training datasets mattered most, short
+windows beat long ones and larger models did not help, suggesting the task is limited by data rather than capacity.
+
+\textbf{Limitations.} (i)~Test neurons come from datasets seen in training, so generalisation to new laboratories is
+not measured. (ii)~Neither model receives the calcium indicator, although experimenters always know it; using
+it is left for future work. (iii)~The test
+recordings contain almost no spike-free trials, so false positives in silent periods were not measured.
+(iv)~Correlation ignores amplitude; the mean MSE is sensitive to rare large errors. (v)~The transformer's design
+was tuned during development on a split whose test neurons come from the same datasets, while CASCADE uses its
+published defaults.
+
+\section{Conclusion}
+A compact window transformer trained on CASCADE's data and preprocessing is slightly but consistently better than CASCADE on
+GCaMP6/8 neurons, with the gain concentrated on the fast GCaMP8 indicators, and has a lower error in every fold.
+A frozen general-purpose foundation
+model captures spike timing but not the spike rate, underlining the value of task-specific training.
+
+% =====================================================================
+\section*{Ethical risks}
+\todo{200--400 words, outside the 4-page limit. Most likely ``Situation 2: no ethical risk identified''. Required
+content:}
+
+\todo{(1) Stakeholders considered, at least two categories with their role, including an indirect stakeholder
+and/or the environment. For example: neuroscientists who use the inferred spikes to draw biological conclusions
+(direct users); laboratory animals, since better inference from existing recordings can reduce the number of
+experiments (indirect); the environment, through the GPU compute used for training (about \todo{N} GPU-hours on
+L40S nodes).}
+
+\todo{(2) How each risk was ruled out, with sources or metrics. For example: errors in inferred spikes could
+mislead scientific conclusions, which we address by a fair, cross-validated comparison with the reference method
+and by reporting where the model is worse (GCaMP6s); the data are public, anonymous animal recordings
+\cite{rupprecht2021}, so there is no personal data; compute was limited to short jobs.}
+
+\bibliographystyle{IEEEtran}
+\bibliography{literature}
+
+\end{document}
