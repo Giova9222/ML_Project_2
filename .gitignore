@@ -226,11 +226,9 @@ __marimo__/
 .DS_Store
 /logs/
 /window_models/
-/results/predictions/
 /results/dataset_run/
 /figures_fig2/
 /plots/
 /report/*.pdf
 # editor extension files
 /.github/modernize/
-/results/predictions.zip

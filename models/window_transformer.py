@@ -445,14 +445,14 @@ def main():
     # 3. save the predictions for the analyses (analysis.py)
     os.makedirs("results/predictions", exist_ok=True)
     trial = np.concatenate([np.full(len(t), i) for i, t in enumerate(targets)])
-    np.savez(f"results/predictions/{names.tag}.npz",
-             trial=trial,                                                         # trial index of every frame
-             neuron=np.array(test_names)[trial], dataset=np.array(dss)[trial],
-             noise_level=np.array([noise_level(d) for d in dffs])[trial],
-             dff=np.concatenate([trim(d, edge) for d in dffs]),
-             target=np.concatenate(targets),
-             transformer=np.concatenate(transformer),
-             cascade=np.concatenate(cascade))
+    np.savez_compressed(f"results/predictions/{names.tag}.npz",
+                        trial=trial,                                                         # trial index of every frame
+                        neuron=np.array(test_names)[trial], dataset=np.array(dss)[trial],
+                        noise_level=np.array([noise_level(d) for d in dffs])[trial],
+                        dff=np.concatenate([trim(d, edge) for d in dffs]),
+                        target=np.concatenate(targets),
+                        transformer=np.concatenate(transformer),
+                        cascade=np.concatenate(cascade))
     print("saved predictions to", f"results/predictions/{names.tag}.npz")
 
 

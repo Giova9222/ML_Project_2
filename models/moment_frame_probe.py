@@ -243,9 +243,9 @@ def main():
     report(test, models)
 
     os.makedirs("results/predictions", exist_ok=True)
-    np.savez(f"results/predictions/moment_linear_{args.size}_{name}.npz",
-             moment=prediction, target=test.rate, counts=test.counts, dataset=test.dataset, neuron=test.neuron,
-             trial=test.trial)
+    np.savez_compressed(f"results/predictions/moment_linear_{args.size}_{name}.npz",
+                        moment=prediction, target=test.rate, counts=test.counts, dataset=test.dataset, neuron=test.neuron,
+                        trial=test.trial)
     print("saved MOMENT predictions", flush=True)
 
 

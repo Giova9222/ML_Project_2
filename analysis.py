@@ -1,26 +1,15 @@
 """All tables and figures of the report, from the saved predictions (results/predictions/). No GPU, nothing retrained.
 
-Every analysis is a function that writes its tables (results/summary/) and its figure (report/figures/, PDF + PNG)
-and returns the figure, so the notebook (results.ipynb) and the command line use the same code:
+    python analysis.py          # rebuilds every table (results/summary/) and figure (report/figures/, PDF + PNG)
 
-    python analysis.py all                                  # everything in the report
-    python analysis.py cv                                   # CV tables (overall, per indicator, fold, dataset, noise)
-    python analysis.py cv --run bag5_w16_seed0_d64_l3 --out results/summary/full_pool    # uncapped training pool
-    python analysis.py fig1                                 # Figure 1: gain over CASCADE per indicator
-    python analysis.py traces --fold 1 --trial 106 --out report/figures/example_trace.pdf    # Figure 2
-    python analysis.py traces                               # every test trial of every fold -> figures_fig2/
-    python analysis.py noise                                # quality vs noise level of the test trial
-    python analysis.py spikes                               # spike counting and single-spike detection
-    python analysis.py counts                               # predicted vs true spike count (from spikes' table)
-    python analysis.py lodo                                 # leave one dataset out
-
-`traces` and `spikes` also read the ground truth in data/raw/; `lodo` needs the lodo_*.npz predictions of
-models/window_transformer.py --lodo DSxx.
+Every analysis is a function that writes its tables and its figure and returns the figure, so the notebook
+(results.ipynb) uses the same code. The figures need the ground truth in data/raw/ (Figure 2, spike counts) and
+the lodo_*.npz predictions of models/window_transformer.py --lodo DSxx (leave one dataset out).
 
 Metric everywhere: Pearson correlation per neuron (its trials concatenated, edges already trimmed in the
 predictions), averaged over neurons; neurons without spikes are skipped.
 """
-import argparse, csv, glob, os, re
+import csv, glob, os, re
 import numpy as np
 import matplotlib
 import matplotlib.pyplot as plt
@@ -46,13 +35,14 @@ def path(*parts):
 def write_csv(file, header, rows):
     os.makedirs(os.path.dirname(file) or ".", exist_ok=True)
     with open(file, "w", newline="") as f:
-        csv.writer(f).writerows([header] + rows)
+        csv.writer(f, lineterminator="\n").writerows([header] + rows)
 
 
 def save_figure(fig, out, png_dpi=300, dpi=None):
     """`out` (PDF) and the same name as PNG."""
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
-    fig.savefig(out, dpi=dpi) if dpi else fig.savefig(out)
+    meta = {"CreationDate": None} if out.endswith(".pdf") else {}     # no date in the PDF: same file on every run
+    fig.savefig(out, dpi=dpi, metadata=meta) if dpi else fig.savefig(out, metadata=meta)
     if out.endswith(".pdf"):
         fig.savefig(out[:-4] + ".png", dpi=png_dpi)
     plt.close(fig)
@@ -607,7 +597,9 @@ def lodo(run=RUN, out=f"{SUMMARY}/lodo_by_dataset.csv", fig_out=f"{FIGURES}/lodo
     difference per held-out dataset (one dot per neuron, bar = mean)."""
     files = sorted(glob.glob(path(PREDICTIONS, f"lodo_*_seed0_{run}.npz")))
     if not files:
-        raise SystemExit(f"no results/predictions/lodo_*_seed0_{run}.npz: run models/window_transformer.py --lodo DSxx first")
+        print(f"lodo skipped: no results/predictions/lodo_*_seed0_{run}.npz (run models/window_transformer.py --lodo "
+              f"DSxx first); {out} and {fig_out} are kept as they are")
+        return None
 
     rows, per_neuron = [], {}
     for file in files:
@@ -695,65 +687,6 @@ def show_figure(name, width=700):
     display(Image(path(FIGURES, name + ".png"), width=width))
 
 
-# ---------------- command line ----------------
-
-def main():
-    matplotlib.use("Agg")
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    sub = parser.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("all", help="every table and figure of the report")
-    p = sub.add_parser("cv", help="cross-validation tables")
-    p.add_argument("--run", default=RUN, help="transformer run tag without the foldK_seed0_ prefix")
-    p.add_argument("--out", default=SUMMARY, help="folder for the CSV tables")
-    sub.add_parser("fig1", help="Figure 1: gain over CASCADE per indicator")
-    p = sub.add_parser("traces", help="Figure 2: traces of test trials")
-    p.add_argument("--run", default=RUN)
-    p.add_argument("--fold", type=int, default=None, help="only this fold (default: all four)")
-    p.add_argument("--trial", type=int, default=None, help="only this trial (the number in the file names)")
-    p.add_argument("--seconds", type=float, default=0,
-                   help="length of the segment shown (the densest one); the whole trial if 0 or shorter")
-    p.add_argument("--width", type=float, default=7.0, help="figure width in inches (7 = IEEE text width)")
-    p.add_argument("--out", default=None, help="output file for a single --fold/--trial figure")
-    p = sub.add_parser("noise", help="quality vs noise level")
-    p.add_argument("--run", default=RUN)
-    p.add_argument("--bins", type=float, nargs="+", default=[0, 2, 3, 4, 5, 7, 50], help="edges of the noise bins")
-    p.add_argument("--family", default=None, help="only GCaMP6 or GCaMP8 neurons")
-    p.add_argument("--out", default=f"{FIGURES}/noise_levels.pdf")
-    p.add_argument("--table", default=f"{SUMMARY}/cv_by_noise_bins.csv")
-    p = sub.add_parser("spikes", help="spike counting and single-spike detection")
-    p.add_argument("--run", default=RUN)
-    p.add_argument("--win", type=float, default=1.0, help="window length (s)")
-    p.add_argument("--guard", type=float, default=0.4, help="spike-free margin before and after the window (s)")
-    p.add_argument("--max_count", type=int, default=3)
-    p.add_argument("--noise", default="all", help="'all' or a range of the trial noise level, e.g. '2-7'")
-    p.add_argument("--out", default=f"{FIGURES}/spike_counts.pdf")
-    p.add_argument("--tables", default=SUMMARY)
-    p = sub.add_parser("counts", help="predicted vs true spike count, all neurons (figure of the report)")
-    p.add_argument("--tables", default=SUMMARY, help="folder with spike_counts.csv (from the spikes command)")
-    p.add_argument("--out", default=f"{FIGURES}/spike_count_calibration.pdf")
-    p = sub.add_parser("lodo", help="leave one dataset out")
-    p.add_argument("--run", default=RUN)
-    p.add_argument("--out", default=f"{SUMMARY}/lodo_by_dataset.csv")
-    p.add_argument("--fig", default=f"{FIGURES}/lodo.pdf")
-    a = parser.parse_args()
-
-    if a.cmd == "all":
-        all_results()
-    elif a.cmd == "cv":
-        cv_tables(a.run, a.out)
-    elif a.cmd == "fig1":
-        fig_results()
-    elif a.cmd == "traces":
-        traces(a.fold, a.trial, a.run, a.seconds, a.width, a.out)
-    elif a.cmd == "noise":
-        noise_levels(a.run, a.bins, a.family, a.out, a.table)
-    elif a.cmd == "spikes":
-        spike_counts(a.run, a.win, a.guard, a.max_count, a.noise, a.out, a.tables)
-    elif a.cmd == "counts":
-        spike_count_calibration(a.tables, a.out)
-    elif a.cmd == "lodo":
-        lodo(a.run, a.out, a.fig)
-
-
 if __name__ == "__main__":
-    main()
+    matplotlib.use("Agg")
+    all_results()

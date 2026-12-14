@@ -87,19 +87,11 @@ All tables and figures come from `analysis.py`, one function per analysis, from 
 `REGENERATE = True` (first cell) it rebuilds them first. From the terminal:
 
 ```bash
-python analysis.py all             # every table and figure of the report
-python analysis.py cv              # CV tables in results/summary/ (overall, per indicator, fold, dataset, noise)
-python analysis.py fig1            # Figure 1, from results/summary/
-python analysis.py traces --fold 1 --trial 106 --out report/figures/example_trace.pdf   # Figure 2 (whole trial)
-python analysis.py traces          # every test trial of every fold -> figures_fig2/
-python analysis.py noise           # quality vs noise level of the test trial
-python analysis.py spikes          # spike counting and single-spike detection (AUC)
-python analysis.py counts          # predicted vs true spike count, all neurons (report figure, from spikes' table)
-python analysis.py lodo            # leave one dataset out (needs models/window_transformer.py --lodo DSxx runs)
+python analysis.py                 # every table and figure of the report (CV, noise levels, spike counts, leave one dataset out)
 ```
 
-`traces` and `spikes` need `results/predictions/` and `data/raw/`, the others only `results/predictions/`.
-`python analysis.py <command> -h` lists the options of each command.
+It needs `results/predictions/` (including the `lodo_*.npz` runs of `models/window_transformer.py --lodo DSxx`) and
+`data/raw/`.
 
 ## Files
 
@@ -114,6 +106,7 @@ python analysis.py lodo            # leave one dataset out (needs models/window_
 | `results.ipynb` | all tables and figures of the report in one notebook |
 | `src/cascade_data/` | ground-truth download and indexing |
 | `slurm/` | job scripts for the Kuma cluster |
+| `results/predictions/` | test-set predictions of every model and fold (compressed `.npz`), the input of `analysis.py` |
 | `results/splits/` | the four fold splits (train / val / test neuron lists) |
 | `results/summary/` | CV tables (overall, per indicator, per dataset, per noise range); `all_runs.csv`: scores parsed from the Slurm logs of the uncapped runs (historical) |
 | `report/` | LaTeX source of the report (IEEE template), its figures |
