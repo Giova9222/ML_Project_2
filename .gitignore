@@ -233,3 +233,4 @@ __marimo__/
 /report/*.pdf
 # editor extension files
 /.github/modernize/
+/results/predictions.zip

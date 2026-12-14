@@ -94,6 +94,7 @@ python analysis.py traces --fold 1 --trial 106 --out report/figures/example_trac
 python analysis.py traces          # every test trial of every fold -> figures_fig2/
 python analysis.py noise           # quality vs noise level of the test trial
 python analysis.py spikes          # spike counting and single-spike detection (AUC)
+python analysis.py counts          # predicted vs true spike count, all neurons (report figure, from spikes' table)
 python analysis.py lodo            # leave one dataset out (needs window_transformer.py --lodo DSxx runs)
 ```
 
@@ -109,7 +110,7 @@ python analysis.py lodo            # leave one dataset out (needs window_transfo
 | `baseline_model.py` | CASCADE wrapper (train / predict in a subprocess) |
 | `cascade2p/` | CASCADE, vendored unmodified apart from NumPy 2 / SciPy fixes and a data cap (`cascade2p/VENDORED.md`) |
 | `moment_frame_probe.py` | frozen MOMENT-1-base embeddings + ridge regression |
-| `analysis.py` | every table and figure of the report from the saved predictions (CV tables, Figures 1-2, noise levels, spike counts, leave one dataset out) |
+| `analysis.py` | every table and figure of the report from the saved predictions (CV tables, Figures 1-2, noise levels, spike counts and their calibration, leave one dataset out) |
 | `results.ipynb` | all tables and figures of the report in one notebook |
 | `src/cascade_data/` | ground-truth download and indexing |
 | `slurm/` | job scripts for the Kuma cluster |

@@ -11,6 +11,7 @@ and returns the figure, so the notebook (results.ipynb) and the command line use
     python analysis.py traces                               # every test trial of every fold -> figures_fig2/
     python analysis.py noise                                # quality vs noise level of the test trial
     python analysis.py spikes                               # spike counting and single-spike detection
+    python analysis.py counts                               # predicted vs true spike count (from spikes' table)
     python analysis.py lodo                                 # leave one dataset out
 
 `traces` and `spikes` also read the ground truth in data/raw/; `lodo` needs the lodo_*.npz predictions of
@@ -240,7 +241,7 @@ def _trace_figure(pred, names, counts, k, out, seconds, width):
     st = np.repeat(t, c.astype(int))
 
     with plt.rc_context(STYLE):
-        fig, (a0, a1) = plt.subplots(2, 1, sharex=True, figsize=(width, 2.2), gridspec_kw={"height_ratios": [1, 1.5]})
+        fig, (a0, a1) = plt.subplots(2, 1, sharex=True, figsize=(width, 1.45), gridspec_kw={"height_ratios": [1, 1.6]})
         a0.plot(t, dff, color="#555555", lw=0.8)
         a1.fill_between(t, gt, color=GRAY, lw=0)
         a1.plot(t, cas, color=COLORS["cascade"], lw=1.1)
@@ -254,14 +255,14 @@ def _trace_figure(pred, names, counts, k, out, seconds, width):
         a0.set_ylabel(r"$\Delta F/F$"); a1.set_ylabel("spike rate"); a1.set_xlabel("time (s)")
         r = lambda y: np.corrcoef(y, gt)[0, 1] if gt.std() > 0 and y.std() > 0 else np.nan
         ds = names[k][:4]
-        a0.set_title(f"{INDICATOR.get(ds, ds)} ({ds}), trial correlation: CASCADE {r(cas):.2f}, "
-                     f"transformer {r(tr):.2f}", loc="left", fontsize=7, x=-0.45 / width)   # starts under the y label
+        fig.text(0.01, 0.995, f"{INDICATOR.get(ds, ds)} ({ds}), trial correlation: CASCADE {r(cas):.2f}, "
+                 f"transformer {r(tr):.2f}", ha="left", va="top", fontsize=7)     # same line as the legend
         fig.legend([plt.Rectangle((0, 0), 1, 1, fc=GRAY), Line2D([], [], color="black", marker="|", ls="none", ms=6),
                     Line2D([], [], color=COLORS["cascade"]), Line2D([], [], color=COLORS["transformer"])],
                    ["ground truth", "true spikes", "CASCADE", "transformer"],
-                   frameon=False, ncol=4, fontsize=6, loc="upper center",
+                   frameon=False, ncol=4, fontsize=6, loc="upper right", borderaxespad=0.1,
                    handlelength=1.4, columnspacing=1.0)
-        fig.tight_layout(rect=(0, 0, 1, 0.9), h_pad=0.3)
+        fig.tight_layout(rect=(0, 0, 1, 0.9), h_pad=0.2)
         save_figure(fig, out, dpi=300 if out.endswith(".pdf") else 200)
     return fig
 
@@ -571,6 +572,32 @@ def spike_counts(run=RUN, win=1.0, guard=0.4, max_count=3, noise="all", out=f"{F
     return fig
 
 
+def spike_count_calibration(tables=SUMMARY, out=f"{FIGURES}/spike_count_calibration.pdf"):
+    """Figure of the report: predicted vs true spike count in 1 s windows, all test neurons pooled (group 'All' of
+    spike_counts.csv, written by spike_counts). Points = mean over neurons, error bars = SEM over neurons."""
+    with open(path(tables, "spike_counts.csv")) as f:
+        rows = [r for r in csv.DictReader(f) if r["group"] == "All"]
+    counts = [int(r["true_spikes"]) for r in rows]
+    top = 4.7
+    with plt.rc_context(STYLE):
+        fig, ax = plt.subplots(figsize=(2.2, 2.5))
+        ax.plot([0, 3.3], [0, 3.3], "--", color="#888888", lw=0.9, label="ideal")
+        for m in SPIKE_MODELS:
+            y = [float(r[f"{m}_neuron_mean"]) for r in rows]
+            e = [float(r[f"{m}_neuron_sem"]) for r in rows]
+            ax.errorbar(counts, y, yerr=e, color=COLORS[m], marker="o", ms=3, lw=1.3, capsize=1.5,
+                        label=SPIKE_MODELS[m])
+        ax.set_xlim(-0.2, 3.3); ax.set_ylim(-0.2, top)
+        ax.set_aspect("equal")                       # same scale on both axes: the ideal line is the diagonal
+        ax.set_xticks(counts); ax.set_yticks(range(int(top) + 1))
+        ax.set_xlabel("true spikes in a 1 s window"); ax.set_ylabel("predicted spike count")
+        ax.legend(frameon=False, fontsize=6.5, loc="upper left", handlelength=1.5)
+        fig.tight_layout()
+        save_figure(fig, path(out))
+    print("saved", out)
+    return fig
+
+
 # ---------------- leave one dataset out ----------------
 
 def lodo(run=RUN, out=f"{SUMMARY}/lodo_by_dataset.csv", fig_out=f"{FIGURES}/lodo.pdf"):
@@ -639,6 +666,7 @@ def all_results():
     traces(fold=1, trial=106, out=f"{FIGURES}/example_trace.pdf")
     noise_levels()
     spike_counts()
+    spike_count_calibration()
     lodo()
 
 
@@ -700,6 +728,9 @@ def main():
     p.add_argument("--noise", default="all", help="'all' or a range of the trial noise level, e.g. '2-7'")
     p.add_argument("--out", default=f"{FIGURES}/spike_counts.pdf")
     p.add_argument("--tables", default=SUMMARY)
+    p = sub.add_parser("counts", help="predicted vs true spike count, all neurons (figure of the report)")
+    p.add_argument("--tables", default=SUMMARY, help="folder with spike_counts.csv (from the spikes command)")
+    p.add_argument("--out", default=f"{FIGURES}/spike_count_calibration.pdf")
     p = sub.add_parser("lodo", help="leave one dataset out")
     p.add_argument("--run", default=RUN)
     p.add_argument("--out", default=f"{SUMMARY}/lodo_by_dataset.csv")
@@ -718,6 +749,8 @@ def main():
         noise_levels(a.run, a.bins, a.family, a.out, a.table)
     elif a.cmd == "spikes":
         spike_counts(a.run, a.win, a.guard, a.max_count, a.noise, a.out, a.tables)
+    elif a.cmd == "counts":
+        spike_count_calibration(a.tables, a.out)
     elif a.cmd == "lodo":
         lodo(a.run, a.out, a.fig)
 
