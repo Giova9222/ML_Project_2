@@ -48,6 +48,11 @@ Downloads are idempotent. The 25 datasets DS02–DS21 and DS28–DS32 are used.
 
 All training runs on a GPU (we used one L40S per job on EPFL's Kuma cluster, under 4 h per fold).
 
+Every random step is seeded (split, training windows, transformer members, CASCADE retraining, MOMENT training
+traces), with deterministic cuDNN / TensorFlow kernels, so the same command trains the same models on the same
+hardware. The predictions in `results/` were made before CASCADE and MOMENT were seeded: retraining reproduces them up
+to that run-to-run variation.
+
 **1. Transformer and CASCADE, one job per fold** (`k` = 0..3):
 
 ```bash
@@ -77,28 +82,38 @@ sbatch slurm/moment.sbatch --fold k --split_seed 0
 
 **3. Tables and figures:**
 
+All tables and figures come from `analysis.py`, one function per analysis, from the saved predictions (no GPU).
+`results.ipynb` shows them all: by default it only reads `results/summary/` and `report/figures/`; with
+`REGENERATE = True` (first cell) it rebuilds them first. From the terminal:
+
 ```bash
-python make_tables.py              # results/predictions/ -> the CV tables in results/summary/ (no GPU)
-python report/make_fig_results.py  # Figure 1, from results/summary/
-python fig2_traces.py --fold 1 --trial 106 --out report/figures/example_trace.pdf   # Figure 2 (whole trial)
-python fig2_traces.py              # every test trial of every fold -> figures_fig2/
+python analysis.py all             # every table and figure of the report
+python analysis.py cv              # CV tables in results/summary/ (overall, per indicator, fold, dataset, noise)
+python analysis.py fig1            # Figure 1, from results/summary/
+python analysis.py traces --fold 1 --trial 106 --out report/figures/example_trace.pdf   # Figure 2 (whole trial)
+python analysis.py traces          # every test trial of every fold -> figures_fig2/
+python analysis.py noise           # quality vs noise level of the test trial
+python analysis.py spikes          # spike counting and single-spike detection (AUC)
+python analysis.py counts          # predicted vs true spike count, all neurons (report figure, from spikes' table)
+python analysis.py lodo            # leave one dataset out (needs window_transformer.py --lodo DSxx runs)
 ```
 
-`fig2_traces.py` needs only `results/predictions/` and `data/raw/` (no GPU).
+`traces` and `spikes` need `results/predictions/` and `data/raw/`, the others only `results/predictions/`.
+`python analysis.py <command> -h` lists the options of each command.
 
 ## Files
 
 | File | Role |
 |---|---|
 | `window_transformer.py` | split, training data, transformer, CASCADE retraining, scoring, predictions |
+| `common.py` | constants (frame rate, window, trimming, indicators) and helpers shared by the scripts |
 | `baseline_model.py` | CASCADE wrapper (train / predict in a subprocess) |
 | `cascade2p/` | CASCADE, vendored unmodified apart from NumPy 2 / SciPy fixes and a data cap (`cascade2p/VENDORED.md`) |
 | `moment_frame_probe.py` | frozen MOMENT-1-base embeddings + ridge regression |
-| `make_tables.py` | CV tables (overall, per indicator, per fold and dataset) from the saved predictions |
-| `collect_results.py` | score tables parsed from the Slurm logs (`all_runs.csv`) |
-| `fig2_traces.py` | Figure 2: ΔF/F, true spikes, CASCADE and transformer rates over one whole test trial |
+| `analysis.py` | every table and figure of the report from the saved predictions (CV tables, Figures 1-2, noise levels, spike counts and their calibration, leave one dataset out) |
+| `results.ipynb` | all tables and figures of the report in one notebook |
 | `src/cascade_data/` | ground-truth download and indexing |
 | `slurm/` | job scripts for the Kuma cluster |
 | `results/splits/` | the four fold splits (train / val / test neuron lists) |
-| `results/summary/` | CV tables (overall, per indicator, per dataset, per noise range) |
-| `report/` | LaTeX source of the report (IEEE template), its figures and `make_fig_results.py` |
+| `results/summary/` | CV tables (overall, per indicator, per dataset, per noise range); `all_runs.csv`: scores parsed from the Slurm logs of the uncapped runs (historical) |
+| `report/` | LaTeX source of the report (IEEE template), its figures |

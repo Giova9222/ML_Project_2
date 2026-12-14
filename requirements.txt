@@ -1,6 +1,8 @@
 numpy
 scipy
 matplotlib
+pandas             
+jupyter            
 h5py
 pyyaml             # data download helper (src/cascade_data)
 ruamel.yaml        # CASCADE model configs
