@@ -10,4 +10,4 @@
 
 source ~/venvs/ml2/bin/activate
 cd ~/ML_Project_2
-python -u moment_frame_probe.py "$@"
+python -u models/moment_frame_probe.py "$@"

@@ -15,7 +15,7 @@ and returns the figure, so the notebook (results.ipynb) and the command line use
     python analysis.py lodo                                 # leave one dataset out
 
 `traces` and `spikes` also read the ground truth in data/raw/; `lodo` needs the lodo_*.npz predictions of
-window_transformer.py --lodo DSxx.
+models/window_transformer.py --lodo DSxx.
 
 Metric everywhere: Pearson correlation per neuron (its trials concatenated, edges already trimmed in the
 predictions), averaged over neurons; neurons without spikes are skipped.
@@ -602,12 +602,12 @@ def spike_count_calibration(tables=SUMMARY, out=f"{FIGURES}/spike_count_calibrat
 
 def lodo(run=RUN, out=f"{SUMMARY}/lodo_by_dataset.csv", fig_out=f"{FIGURES}/lodo.pdf"):
     """Generalisation to a dataset (laboratory, preparation) never seen in training: both models retrained without
-    it (window_transformer.py --lodo DSxx). Per held-out dataset: correlation per neuron of both models, paired
+    it (models/window_transformer.py --lodo DSxx). Per held-out dataset: correlation per neuron of both models, paired
     difference, neurons where the transformer is better, Wilcoxon p; broken trials excluded. Figure: paired
     difference per held-out dataset (one dot per neuron, bar = mean)."""
     files = sorted(glob.glob(path(PREDICTIONS, f"lodo_*_seed0_{run}.npz")))
     if not files:
-        raise SystemExit(f"no results/predictions/lodo_*_seed0_{run}.npz: run window_transformer.py --lodo DSxx first")
+        raise SystemExit(f"no results/predictions/lodo_*_seed0_{run}.npz: run models/window_transformer.py --lodo DSxx first")
 
     rows, per_neuron = [], {}
     for file in files:

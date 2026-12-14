@@ -21,6 +21,8 @@ from pathlib import Path
 
 import numpy as np
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # repository root: cascade2p, also in the CASCADE subprocess
+
 # Upstream pretrained model "OGB_zf_pDp_7.5Hz_smoothing200ms" (its config.yaml).
 # Keys not listed take upstream's config_template defaults
 # (windowsize 64, before_frac 0.5, filters 31/19/5 x 30/40/50, MSE, Adagrad).

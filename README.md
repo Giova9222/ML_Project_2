@@ -28,7 +28,7 @@ is capped like CASCADE's, at 5M windows per noise level; without the cap it reac
 pip install -r requirements.txt        # see the file for the extra MOMENT step
 ```
 
-TensorFlow (CASCADE) and PyTorch crash when loaded into one process, so `baseline_model.py` always runs
+TensorFlow (CASCADE) and PyTorch crash when loaded into one process, so `models/baseline_model.py` always runs
 CASCADE in a subprocess.
 
 ## Data
@@ -56,7 +56,7 @@ to that run-to-run variation.
 **1. Transformer and CASCADE, one job per fold** (`k` = 0..3):
 
 ```bash
-sbatch slurm/window.sbatch --fold k --split_seed 0 --max_windows 5000000     # or: python window_transformer.py ...
+sbatch slurm/window.sbatch --fold k --split_seed 0 --max_windows 5000000     # or: python models/window_transformer.py ...
 ```
 
 For fold *k* this:
@@ -95,7 +95,7 @@ python analysis.py traces          # every test trial of every fold -> figures_f
 python analysis.py noise           # quality vs noise level of the test trial
 python analysis.py spikes          # spike counting and single-spike detection (AUC)
 python analysis.py counts          # predicted vs true spike count, all neurons (report figure, from spikes' table)
-python analysis.py lodo            # leave one dataset out (needs window_transformer.py --lodo DSxx runs)
+python analysis.py lodo            # leave one dataset out (needs models/window_transformer.py --lodo DSxx runs)
 ```
 
 `traces` and `spikes` need `results/predictions/` and `data/raw/`, the others only `results/predictions/`.
@@ -105,11 +105,11 @@ python analysis.py lodo            # leave one dataset out (needs window_transfo
 
 | File | Role |
 |---|---|
-| `window_transformer.py` | split, training data, transformer, CASCADE retraining, scoring, predictions |
+| `models/window_transformer.py` | split, training data, transformer, CASCADE retraining, scoring, predictions |
 | `common.py` | constants (frame rate, window, trimming, indicators) and helpers shared by the scripts |
-| `baseline_model.py` | CASCADE wrapper (train / predict in a subprocess) |
+| `models/baseline_model.py` | CASCADE wrapper (train / predict in a subprocess) |
 | `cascade2p/` | CASCADE, vendored unmodified apart from NumPy 2 / SciPy fixes and a data cap (`cascade2p/VENDORED.md`) |
-| `moment_frame_probe.py` | frozen MOMENT-1-base embeddings + ridge regression |
+| `models/moment_frame_probe.py` | frozen MOMENT-1-base embeddings + ridge regression |
 | `analysis.py` | every table and figure of the report from the saved predictions (CV tables, Figures 1-2, noise levels, spike counts and their calibration, leave one dataset out) |
 | `results.ipynb` | all tables and figures of the report in one notebook |
 | `src/cascade_data/` | ground-truth download and indexing |

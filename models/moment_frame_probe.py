@@ -10,9 +10,10 @@ scored on the test neurons. The transformer and CASCADE are scored on exactly th
 (from results/predictions/<tag>.npz of the main run, which must have run first on the same fold:
 it builds the work/fold<k>_seed0 folders read here).
 
-    python -u moment_frame_probe.py --fold 0 --split_seed 0          # after window_transformer.py --fold 0
+    python -u models/moment_frame_probe.py --fold 0 --split_seed 0          # after window_transformer.py --fold 0
 """
-import argparse, glob, os
+import argparse, glob, os, sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # repository root: common, cascade2p
 from types import SimpleNamespace
 import numpy as np
 import torch

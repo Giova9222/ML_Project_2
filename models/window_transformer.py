@@ -7,10 +7,11 @@ For one split (a cross-validation fold, a held-out dataset or a random split) th
   4. trains CASCADE on exactly the same training neurons (skipped if that model exists),
   5. scores both on the test neurons and saves the predictions to results/predictions/<tag>.npz.
 
-    python -u window_transformer.py --fold 0 --split_seed 0 --max_windows 5000000     # reported run, fold 0
-    python -u window_transformer.py --lodo DS09 --max_windows 5000000                  # leave DS09 out
+    python -u models/window_transformer.py --fold 0 --split_seed 0 --max_windows 5000000     # reported run, fold 0
+    python -u models/window_transformer.py --lodo DS09 --max_windows 5000000                  # leave DS09 out
 """
-import argparse, glob, json, os
+import argparse, glob, json, os, sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # repository root: common, cascade2p
 from types import SimpleNamespace
 import numpy as np
 import torch

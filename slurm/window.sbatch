@@ -11,4 +11,4 @@
 source ~/venvs/ml2/bin/activate
 export PATH=$HOME/venvs/ml2/lib/python3.9/site-packages/nvidia/cuda_nvcc/bin:$PATH
 cd ~/ML_Project_2
-python -u window_transformer.py "$@"
+python -u models/window_transformer.py "$@"
