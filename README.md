@@ -19,8 +19,7 @@ Correlation per neuron, mean ± std over folds; MSE: median over folds.
 | Transformer | **0.8456 ± 0.0044** | 0.8523 ± 0.0143 | 0.8383 ± 0.0177 | 0.0572 |
 
 Paired difference transformer − CASCADE: +0.0089 ± 0.0031 (positive in all 4 folds). The transformer's training pool
-is capped like CASCADE's, at 5M windows per noise level; without the cap it reaches 0.8443 ± 0.0054. Full tables in
-`results/summary/` (uncapped run: `results/summary/full_pool/`).
+is capped like CASCADE's, at 5M windows per noise level. Full tables in `results/summary/`.
 
 ## Setup
 
@@ -108,5 +107,5 @@ It needs `results/predictions/` (including the `lodo_*.npz` runs of `models/wind
 | `slurm/` | job scripts for the Kuma cluster |
 | `results/predictions/` | test-set predictions of every model and fold (compressed `.npz`), the input of `analysis.py` |
 | `results/splits/` | the four fold splits (train / val / test neuron lists) |
-| `results/summary/` | CV tables (overall, per indicator, per dataset, per noise range); `all_runs.csv`: scores parsed from the Slurm logs of the uncapped runs (historical) |
+| `results/summary/` | CV tables (overall, per indicator, per dataset, per noise range) |
 | `report/` | LaTeX source of the report (IEEE template), its figures |

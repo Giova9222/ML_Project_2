@@ -37,15 +37,6 @@ OGB_ZF_7P5HZ = dict(
     batch_size=8192,
 )
 
-# Upstream Demo_train.py ("Global_30Hz_25ms").
-GLOBAL_30HZ = dict(
-    sampling_rate=30,
-    noise_levels=list(range(2, 15)),
-    smoothing=0.025,
-    causal_kernel=0,
-)
-
-
 def train(config, ground_truth_folder, model_folder="models", overwrite=False, seed=0):
     """Upstream ``create_model_folder`` + ``train_model`` (log streamed here).
 

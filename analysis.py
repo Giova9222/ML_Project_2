@@ -653,7 +653,6 @@ def lodo(run=RUN, out=f"{SUMMARY}/lodo_by_dataset.csv", fig_out=f"{FIGURES}/lodo
 def all_results():
     """Every table and figure of the report, in order (Figure 1 reads the tables of cv_tables)."""
     cv_tables()
-    cv_tables(run="bag5_w16_seed0_d64_l3", out=f"{SUMMARY}/full_pool")     # uncapped training pool
     fig_results()
     traces(fold=1, trial=106, out=f"{FIGURES}/example_trace.pdf")
     noise_levels()

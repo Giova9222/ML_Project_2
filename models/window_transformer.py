@@ -61,7 +61,7 @@ def parse_args():
     parser.add_argument("--max_windows", type=int, default=0,
                         help="training windows kept per noise level after the per-dataset balancing, a random subset, "
                              "as CASCADE's maximum_traces (5000000 = CASCADE's default, the reported runs); "
-                             "0 = keep all (the uncapped run)")
+                             "0 = keep all")
     parser.add_argument("--use_members", type=int, default=None,
                         help="with --no_train: average only the first K saved members")
     parser.add_argument("--no_train", action="store_true", help="load the saved model instead of training")

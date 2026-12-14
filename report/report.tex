@@ -148,7 +148,9 @@ retrained on the same data. Short windows were the key choice: 16 frames were be
 local event. Training on more datasets with
 augmentation, then bagging, brought the transformer from 0.817 to 0.88 on DS04, level with CASCADE (0.882). With a
 plain ReLU some members collapsed to a constant zero output, which the leaky ReLU in training prevents; $d = 128$
-brought no gain, and five members scored as well as ten at half the cost. An earlier segment-to-segment transformer
+brought no gain, and five members scored as well as ten at half the cost. Training on all windows (about 12M per noise
+level) instead of CASCADE's 5M cap brought no gain either ($0.8443 \pm 0.0054$ in the cross-validation, against
+$0.8456$ with the cap), so both models use the same data budget. An earlier segment-to-segment transformer
 with its own preprocessing was dropped, as it could not be compared fairly with CASCADE. MOMENT's ridge strength is selected in every fold on the validation neurons among
 $\lambda \in \{10^{-2}, 10^{-1}, \dots, 10^{4}\}$, and CASCADE runs with its published defaults.
 
@@ -172,8 +174,7 @@ it is largest on GCaMP8f ($+0.0288 \pm 0.0183$), the fastest indicator, and slig
 ($-0.0040 \pm 0.0036$). Our MSE is lower in every fold, by 4--12\% in three of them; in the fourth, CASCADE strongly
 overestimated a few GCaMP8s neurons (MSE 1.55 on DS32, against 0.18 for the transformer), so we report the median. On a typical trial (Fig.~\ref{fig:traces}) both
 models find the same transients and differ mainly in their height.
-Without the 5M cap (about 12M windows per noise level) the transformer reaches $0.8443 \pm 0.0054$
-($+0.0076 \pm 0.0020$ over CASCADE): restricting it to CASCADE's data budget does not hurt it. Training is also faster end to end: early stopping ends the five members after 30--49M windows per
+The transformer is also faster to train: early stopping ends the five members after 30--49M windows per
 fold, against 1.5 billion for CASCADE's 30 networks (6 noise levels $\times$ 5, 10 epochs each). On one L40S GPU,
 building the training windows and training take about 43\,min per fold for CASCADE and at most 16--20\,min for the
 transformer (an upper bound: this time also includes predicting the test set with both models). The frozen MOMENT is clearly below both ($-0.0463 \pm 0.0021$ vs
