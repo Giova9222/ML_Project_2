@@ -10,6 +10,9 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--split_seed", type=int, default=0, help="seed of the neuron split (train / val / test)")
 parser.add_argument("--fold", type=int, default=None, choices=[0, 1, 2, 3],
                     help="4-fold cross-validation: test = fold k of the GCaMP6/8 neurons (same shuffle for all folds)")
+parser.add_argument("--lodo", default=None,
+                    help="leave one dataset out: test = all neurons of this dataset, which is removed "
+                         "from training and validation; train = all other datasets")
 parser.add_argument("--seed", type=int, default=0)
 parser.add_argument("--d", type=int, default=64, help="token size (d_model)")
 parser.add_argument("--layers", type=int, default=3)
@@ -40,7 +43,12 @@ TEST_FRAC = {ds: 0.25 for ds in ["DS09", "DS10", "DS11", "DS12", "DS13", "DS14",
 VAL_FRAC = {"DS11": 0.10, "DS13": 0.10, "DS30": 0.10, "DS31": 0.10}   # GCaMP6f, 6s, 8f, 8m
 
 N_FOLDS = 4
-SPLIT_NAME = f"fold{args.fold}_seed{args.split_seed}" if args.fold is not None else f"split_seed{args.split_seed}"
+if args.lodo is not None and args.fold is not None:
+    parser.error("--lodo and --fold are alternatives")
+if args.lodo is not None and not any(ds.startswith(args.lodo) for ds in ALL):
+    parser.error(f"--lodo {args.lodo}: unknown dataset")
+SPLIT_NAME = (f"fold{args.fold}_seed{args.split_seed}" if args.fold is not None else
+              f"lodo_{args.lodo}_seed{args.split_seed}" if args.lodo is not None else f"split_seed{args.split_seed}")
 SHORT = SPLIT_NAME.replace("split_seed", "split")      # split1 for normal runs, fold0_seed0 for CV
 SPLIT = f"work/{SPLIT_NAME}"
 CASCADE_MODEL = f"cascade_{SPLIT_NAME}"     # trained on exactly the same neurons as the transformer
@@ -53,7 +61,6 @@ PLOTS = f"plots/{TAG}" + (f"_use{args.use_members}" if args.use_members else "")
 CACHE = f"work/window_trainset_{SHORT}{CAP}_w{WIN}.npz"
 FS = 7.5
 EDGE = max(32, WIN // 2)                # frames cut from each end
-PER_DATASET = int(15e6 / len(ALL))      # CASCADE's balancing: ~15M samples per noise level, shared by datasets
 
 torch.manual_seed(args.seed)
 np.random.seed(args.seed)
@@ -78,7 +85,12 @@ def make_split(seed):
         if not files:
             raise FileNotFoundError(f"no .mat files in data/raw/{ds}")
         files = list(rng.permutation(files))
-        if args.fold is not None and ds[:4] in TEST_FRAC:    # k-fold: test = k-th quarter of the shuffled neurons
+        if args.lodo is not None:                           # leave one dataset out: all of it, and only it, is test
+            if ds[:4] == args.lodo[:4]:
+                split["test"][ds] = sorted(files)
+                continue
+            test_files = []
+        elif args.fold is not None and ds[:4] in TEST_FRAC:    # k-fold: test = k-th quarter of the shuffled neurons
             test_files = list(np.array_split(np.array(files), N_FOLDS)[args.fold])
         else:
             n_test = max(1, round(TEST_FRAC[ds[:4]] * len(files))) if ds[:4] in TEST_FRAC else 0
@@ -103,7 +115,9 @@ def make_split(seed):
 
 
 SPLIT_LISTS = make_split(args.split_seed)
-TRAIN_FOLDERS = [f"{SPLIT}/train/{ds}" for ds in ALL]
+TRAIN_DATASETS = [ds for ds in ALL if ds in SPLIT_LISTS["train"]]     # all 25, or 24 with --lodo
+TRAIN_FOLDERS = [f"{SPLIT}/train/{ds}" for ds in TRAIN_DATASETS]
+PER_DATASET = int(15e6 / len(TRAIN_DATASETS))   # CASCADE's balancing: ~15M samples per noise level, shared by datasets
 VAL_FOLDERS = [f"{SPLIT}/val/{ds}" for ds in SPLIT_LISTS["val"]]
 TEST_FOLDERS = [f"{SPLIT}/test/{ds}" for ds in SPLIT_LISTS["test"]]
 for part in ("train", "val", "test"):
@@ -150,7 +164,7 @@ def train_cascade():
     if os.path.exists(os.path.join(MODEL_FOLDER, CASCADE_MODEL)):
         print("reusing CASCADE model", CASCADE_MODEL, flush=True)
         return
-    cfg = dict(baseline_model.OGB_ZF_7P5HZ, model_name=CASCADE_MODEL, training_datasets=ALL)
+    cfg = dict(baseline_model.OGB_ZF_7P5HZ, model_name=CASCADE_MODEL, training_datasets=TRAIN_DATASETS)
     print("training CASCADE on", f"{SPLIT}/train", flush=True)
     baseline_model.train(cfg, f"{SPLIT}/train", model_folder=MODEL_FOLDER, overwrite=False)
 
@@ -336,7 +350,12 @@ else:
     else:
         Xs, Ys, noise, dsi = cascade_training_set(TRAIN_FOLDERS)
         os.makedirs(os.path.dirname(CACHE), exist_ok=True)
-        np.savez(CACHE, X=Xs, Y=Ys, noise=noise, ds=dsi)
+        try:
+            np.savez(CACHE, X=Xs, Y=Ys, noise=noise, ds=dsi)
+        except OSError as e:                      # the cache is optional 
+            print(f'  cache not saved ({e})', flush=True)
+            if os.path.exists(CACHE):
+                os.remove(CACHE)
     print(Xs.shape, Ys.shape, noise.shape, flush=True)
 
     Xg, Yg, Ng = (torch.as_tensor(a, dtype=torch.float32, device="cuda") for a in (Xs, Ys, noise))
