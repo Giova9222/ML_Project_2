@@ -226,12 +226,10 @@ __marimo__/
 .DS_Store
 /logs/
 # trained models: only those of the reported run are kept (5 transformer members and CASCADE per fold)
-/window_models/*
-!/window_models/fold?_seed0_bag5_cap5M_w16_seed0_d64_l3_m?.pt
-/results/dataset_run/*
-!/results/dataset_run/models/
-/results/dataset_run/models/*
-!/results/dataset_run/models/cascade_fold?_seed0/
+/results/models/transformer/*
+!/results/models/transformer/fold?_seed0_bag5_cap5M_w16_seed0_d64_l3_m?.pt
+/results/models/cascade/*
+!/results/models/cascade/cascade_fold?_seed0/
 /figures_fig2/
 /plots/
 /report/*.pdf

@@ -3,7 +3,7 @@
 For one split (a cross-validation fold, a held-out dataset or a random split) this
   1. splits the neurons into train / val / test (work/<split>/, one link per .mat file),
   2. builds the training windows with CASCADE's own preprocessing (cached in work/),
-  3. trains the bagging members of the transformer (window_models/), or loads them with --no_train,
+  3. trains the bagging members of the transformer (results/models/transformer/), or loads them with --no_train,
   4. trains CASCADE on exactly the same training neurons (skipped if that model exists),
   5. scores both on the test neurons and saves the predictions to results/predictions/<tag>.npz.
 
@@ -37,7 +37,8 @@ VAL_FRAC = {"DS11": 0.10, "DS13": 0.10, "DS30": 0.10, "DS31": 0.10}   # GCaMP6f,
 N_FOLDS = 4
 NOISE_LEVELS = range(2, 8)              # training noise levels, as CASCADE
 CASCADE_SAMPLES = 15e6                  # CASCADE's balancing: ~15M samples per noise level, shared by the datasets
-MODEL_FOLDER = "results/dataset_run/models"
+CASCADE_FOLDER = "results/models/cascade"
+TRANSFORMER_FOLDER = "results/models/transformer"
 BATCH = 1024
 # Noise level (common.noise_level) of Gaussian noise with std sigma: median |x_t - x_{t-1}| = 0.954 sigma,
 # divided by sqrt(7.5 Hz), times 100 -> 34.8 sigma. Used to update the noise input after the augmentation.
@@ -84,7 +85,7 @@ def run_names(args):
     return SimpleNamespace(
         split=f"work/{split_name}",
         tag=tag,
-        model_path=f"window_models/{tag}.pt",
+        model_path=f"{TRANSFORMER_FOLDER}/{tag}.pt",
         cache=f"work/window_trainset_{short}{cap}_w{args.window}.npz",
         cascade_model=f"cascade_{split_name}")     # trained on exactly the same neurons as the transformer
 
@@ -192,12 +193,12 @@ def load_training_set(cache, folders, per_dataset, max_windows, win):
 
 def train_cascade(names, train_datasets, seed):
     """Upstream CASCADE on exactly the transformer's training neurons; skipped if it already exists."""
-    if os.path.exists(os.path.join(MODEL_FOLDER, names.cascade_model)):
+    if os.path.exists(os.path.join(CASCADE_FOLDER, names.cascade_model)):
         print("reusing CASCADE model", names.cascade_model, flush=True)
         return
     cfg = dict(baseline_model.OGB_ZF_7P5HZ, model_name=names.cascade_model, training_datasets=train_datasets)
     print("training CASCADE on", f"{names.split}/train", flush=True)
-    baseline_model.train(cfg, f"{names.split}/train", model_folder=MODEL_FOLDER, overwrite=False, seed=seed)
+    baseline_model.train(cfg, f"{names.split}/train", model_folder=CASCADE_FOLDER, overwrite=False, seed=seed)
 
 
 # ---------------- model ----------------
@@ -408,7 +409,7 @@ def main():
         print(part, {ds[:4]: len(f) for ds, f in split[part].items()}, flush=True)
 
     # 1. train or load
-    os.makedirs("window_models", exist_ok=True)
+    os.makedirs(TRANSFORMER_FOLDER, exist_ok=True)
     val_recs = load_recordings([f"{names.split}/val/{ds}" for ds in split["val"]], edge, win)
     if args.no_train:
         models = load_members(args, names)
@@ -433,7 +434,7 @@ def main():
             print(f"member {k}: correlation per neuron", per_neuron_correlation(test_names, mp, targets), flush=True)
 
     train_cascade(names, train_datasets, args.seed)
-    c_out = baseline_model.predict_many(names.cascade_model, [np.atleast_2d(d) for d in dffs], MODEL_FOLDER)
+    c_out = baseline_model.predict_many(names.cascade_model, [np.atleast_2d(d) for d in dffs], CASCADE_FOLDER)
     cascade = [trim(np.nan_to_num(np.asarray(o[0], dtype=float)), edge) for o in c_out]
 
     print("run", names.tag)

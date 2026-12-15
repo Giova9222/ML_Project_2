@@ -65,14 +65,14 @@ For fold *k* this:
   (rebuilt when missing);
 - builds the training windows with CASCADE's preprocessing and keeps a random 5M per noise level, CASCADE's
   default cap (`--max_windows`; without it all ~12M per level are kept). Cached in `work/` (a few GB per fold);
-- trains 5 bootstrap members of the transformer (`window_models/`), then trains CASCADE on the same
-  neurons (`results/dataset_run/models/cascade_fold<k>_seed0/`; skipped if that model already exists);
+- trains 5 bootstrap members of the transformer (`results/models/transformer/`), then trains CASCADE on the same
+  neurons (`results/models/cascade/cascade_fold<k>_seed0/`; skipped if that model already exists);
 - scores both on the test neurons and saves the predictions to
   `results/predictions/fold<k>_seed0_bag5_cap5M_w16_seed0_d64_l3.npz`.
 
 `--no_train` reloads the saved members instead of training. The trained models of the reported run are in the
-repository (`window_models/fold<k>_seed0_bag5_cap5M_w16_seed0_d64_l3_m<0-4>.pt`, 0.7 MB each, and
-`results/dataset_run/models/cascade_fold<k>_seed0/`, 9 MB each), so
+repository (`results/models/transformer/fold<k>_seed0_bag5_cap5M_w16_seed0_d64_l3_m<0-4>.pt`, 0.7 MB each, and
+`results/models/cascade/cascade_fold<k>_seed0/`, 9 MB each), so
 `python models/window_transformer.py --fold k --split_seed 0 --max_windows 5000000 --no_train` predicts the test
 set of fold *k* with both models without training (GPU needed). Each fold's models were trained without its test
 neurons, so they are only valid on that fold.
@@ -109,7 +109,7 @@ It needs `results/predictions/` (including the `lodo_*.npz` runs of `models/wind
 | `results.ipynb` | all tables and figures of the report in one notebook |
 | `src/cascade_data/` | ground-truth download and indexing |
 | `slurm/` | job scripts for the Kuma cluster |
-| `window_models/`, `results/dataset_run/models/` | trained transformer members and CASCADE models of the reported run, one set per fold |
+| `results/models/` | trained transformer members and CASCADE models of the reported run, one set per fold |
 | `results/predictions/` | test-set predictions of every model and fold (compressed `.npz`), the input of `analysis.py` |
 | `results/splits/` | the four fold splits (train / val / test neuron lists) |
 | `results/summary/` | CV tables (overall, per indicator, per dataset, per noise range) |
