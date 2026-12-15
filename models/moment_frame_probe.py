@@ -1,31 +1,26 @@
-"""Baseline: public pretrained time-series foundation model (MOMENT, AutonLab), frozen,
-+ a ridge regression on top that predicts the spike rate in every frame.
+"""MOMENT baseline: frozen AutonLab/MOMENT embeddings + ridge regression probe.
+Extracts per-frame embeddings via 8 shifted passes, fits a ridge regression on
+CASCADE-preprocessed training traces (tuned on val, scored on test), and
+compares against transformer/CASCADE predictions from 'results/predictions'.
+Requires 'window_transformer.py' to have run first on the same split/fold.
 
-MOMENT gives one embedding per 8-frame patch. To get one embedding per frame we run it 8 times,
-shifting the trace by 0..7 frames, and give every frame the embedding of the patch it sits at the
-centre of. Training data comes from CASCADE's own preprocessing, as for the transformer (noise
-levels 2..7, `--copies` noisy copies per neuron and level). Target = spike counts smoothed with the
-same Gaussian as everywhere else (sigma 0.2 s). Ridge regression, strength picked on the val neurons,
-scored on the test neurons. The transformer and CASCADE are scored on exactly the same frames
-(from results/predictions/<tag>.npz of the main run, which must have run first on the same fold:
-it builds the work/fold<k>_seed0 folders read here).
-
-    python -u models/moment_frame_probe.py --fold 0 --split_seed 0          # after window_transformer.py --fold 0
+Usage:
+    python -u models/moment_frame_probe.py --fold 0 --split_seed 0
 """
 import argparse, glob, os, sys
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # repository root: common, cascade2p
 from types import SimpleNamespace
 import numpy as np
 import torch
 from scipy.ndimage import gaussian_filter1d
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # Ensure the repo root is on sys.path 
 from cascade2p import utils
 from common import EDGE, FS, SMOOTHING, WIN, load_trials, neuron_scores
 
 SEQ, PATCH = 512, 8                     # MOMENT input length and patch length
-SIGMA = SMOOTHING * FS                  # target smoothing, as in the main runs
-NOISE_LEVELS = range(2, 8)              # training noise levels, as CASCADE and the transformer
-RIDGE = [1e-2, 1e-1, 1, 10, 100, 1000, 1e4]       # ridge strengths tried on the val neurons
-CHUNK = 200_000                         # training frames per block when accumulating X'X and X'y
+SIGMA = SMOOTHING * FS                  # Gaussian smoothing sigma (in frames)
+NOISE_LEVELS = range(2, 8)              # CASCADE training noise levels
+RIDGE = [1e-2, 1e-1, 1, 10, 100, 1000, 1e4]       # Ridge regularization grid (tuned on val)
+CHUNK = 200_000                         # Frames per chunk when accumulating X'X and X'y
 
 
 def parse_args():
@@ -33,16 +28,16 @@ def parse_args():
     parser.add_argument("--size", choices=["small", "base", "large"], default="base")
     parser.add_argument("--split_seed", type=int, default=0)
     parser.add_argument("--fold", type=int, default=None,
-                        help="use the cross-validation fold folders work/fold<k>_seed<s>")
+                        help="use the cross-validation fold folders")
     parser.add_argument("--tag", default=None,
-                        help="main run whose predictions are compared (default: <fold or split>_bag5_cap5M_w16_seed0_d64_l3)")
+                        help="name of the predictions file to compare against")
     parser.add_argument("--copies", type=int, default=2, help="noisy copies per neuron and noise level (training)")
     parser.add_argument("--frames_per_trace", type=int, default=500, help="random frames kept per training trace")
     return parser.parse_args()
 
 
 def load_moment(size):
-    """MOMENT-1-<size> in embedding mode, frozen, on the GPU."""
+    """Load a frozen pretrained MOMENT-1 model in embedding mode on GPU."""
     from momentfm import MOMENTPipeline
     moment = MOMENTPipeline.from_pretrained(f"AutonLab/MOMENT-1-{size}", model_kwargs={"task_name": "embedding"})
     moment.init()
@@ -51,16 +46,18 @@ def load_moment(size):
     return moment
 
 
-# ---------------- data ----------------
+# Data
 
 def load_part(split, part):
-    """Val / test recordings: (neuron, dataset, dff, counts) per trial, read exactly like window_transformer.py."""
+    """Load (neuron, dataset, dff, counts) trials for a split partition"""
     return [r for folder in sorted(glob.glob(f"{split}/{part}/*")) for r in load_trials(folder)]
 
 
 def load_train_cascade(split, copies, rng):
-    """Training traces from CASCADE's own preprocessing, as in window_transformer.py: resampled to 7.5 Hz,
-    noise added up to each level 2..7, unreadable trials skipped by CASCADE. Keeps `copies` per neuron."""
+    """Load noisy training traces using CASCADE's preprocessing.
+    Resamples to 'FS' and adds artificial noise across 'NOISE_LEVELS',
+    keeping up to 'copies' random realizations per neuron and noise level.
+    """
     recs = []
     for folder in sorted(glob.glob(f"{split}/train/*")):
         ds = os.path.basename(folder)[:4]
@@ -79,11 +76,11 @@ def load_train_cascade(split, copies, rng):
     return recs
 
 
-# ---------------- frozen MOMENT embeddings ----------------
+# Frozen MOMENT embeddings
 
 @torch.no_grad()
 def patch_embeddings(moment, trace):
-    """One embedding per 8-frame patch (patch j = frames 8j .. 8j+7 of `trace`)."""
+    """Extract one MOMENT embedding per non-overlapping frame patch of 'trace'."""
     n = int(np.ceil(len(trace) / SEQ))
     x = np.zeros((n, SEQ), np.float32)
     mask = np.zeros((n, SEQ), np.float32)
@@ -92,12 +89,12 @@ def patch_embeddings(moment, trace):
         x[c, :len(piece)] = piece
         mask[c, :len(piece)] = 1
     out = moment.embed(x_enc=torch.tensor(x).unsqueeze(1).cuda(), input_mask=torch.tensor(mask).cuda(),
-                       reduction="none").embeddings                                  # [chunks, 1, 64, d]
+                       reduction="none").embeddings                                 
     return out[:, 0].reshape(-1, out.shape[-1]).float().cpu().numpy()
 
 
 def frame_embeddings(moment, trace):
-    """One embedding per frame: shift by 0..7 so every frame is the centre (position 4) of some patch."""
+    """Extract per-frame embeddings via shifted passes so each frame is centered in a patch, trimmed by 'EDGE'."""
     emb = None
     for o in range(PATCH):
         e = patch_embeddings(moment, trace[o:])
@@ -106,12 +103,13 @@ def frame_embeddings(moment, trace):
         if emb is None:
             emb = np.zeros((len(trace), e.shape[1]), np.float32)
         emb[centres[ok]] = e[ok]
-    return emb[EDGE:-EDGE]                     # trimmed like the main runs
+    return emb[EDGE:-EDGE]                     # trimmed by EDGE
 
 
 def build(moment, recs, rng=None, frames_per_trace=None):
-    """Frames of all recordings: embedding, target rate, spike count, dataset, neuron and trial index. With rng
-    (training), `frames_per_trace` uniform random frames per trace, so the rate stays unbiased."""
+    """Build a frame-level dataset of embeddings, smoothed rates, counts, and metadata.
+    If 'rng' is provided, uniformly subsamples up to 'frames_per_trace' frames per trace.
+    """
     F, Y, C, D, N, T = [], [], [], [], [], []
     for t, (name, ds, dff, counts) in enumerate(recs):
         emb = frame_embeddings(moment, dff)
@@ -131,11 +129,13 @@ def build(moment, recs, rng=None, frames_per_trace=None):
                            trial=np.concatenate(T))
 
 
-# ---------------- ridge regression on the frozen embeddings (closed form) ----------------
+# Ridge regression on the frozen embeddings 
 
 class Ridge:
-    """Linear read-out on standardized embeddings plus a bias, rates clipped at 0. X'X and X'y are accumulated
-    once in float64 on the GPU; every ridge strength is then one linear solve."""
+    """Closed-form ridge regression on standardized features (with unpenalized bias).
+    Accumulates X'X and X'y once in float64 on GPU so each regularization
+    strength requires only a single linear solve. Predictions are clipped at 0.
+    """
 
     def __init__(self, F, Y):
         self.mu, self.sd = F.mean(0), F.std(0) + 1e-6
@@ -161,12 +161,12 @@ class Ridge:
 
 
 def corr_per_neuron(pred, target, names, mask=None):
-    """Mean over neurons of the correlation (neurons without spikes or with a constant prediction skipped)."""
+    """Return mean per-neuron correlation, skipping neurons with undefined correlation."""
     return np.nanmean(list(neuron_scores(names, target, pred, mask).values()))
 
 
 def fit_ridge(train, val):
-    """The ridge read-out with the strength that gives the best correlation on the val neurons."""
+    """Fit 'Ridge' on 'train' and select the regularization strength maximizing val correlation."""
     ridge = Ridge(train.emb, train.rate)
     best = None
     for lam in RIDGE:
@@ -179,10 +179,10 @@ def fit_ridge(train, val):
     return ridge, best[2]
 
 
-# ---------------- metrics ----------------
+# Metrics
 
 def auc(score, label):
-    """Area under the ROC curve (rank formula, ties averaged)."""
+    """Compute the ROC-AUC score from predictions and binary labels."""
     order = np.argsort(score)
     ranks = np.empty(len(score))
     ranks[order] = np.arange(1, len(score) + 1)
@@ -193,7 +193,7 @@ def auc(score, label):
 
 
 def report(test, models):
-    """Correlation per neuron, MSE and frame-wise AUC of every model, per dataset and over all test neurons."""
+    """Print correlation, MSE, and AUC for each model (per dataset and overall)."""
     spike = test.counts > 0
     print(f"\ntest: {len(np.unique(test.neuron))} neurons, {len(test.rate)} frames")
     print("corr = correlation per neuron with the smoothed ground truth (main metric); "
@@ -208,27 +208,28 @@ def report(test, models):
 
 
 def main():
+    # Setup paths, seeds, and pretrained model
     args = parse_args()
     split = f"work/fold{args.fold}_seed{args.split_seed}" if args.fold is not None else f"work/split_seed{args.split_seed}"
     name = f"fold{args.fold}_seed{args.split_seed}" if args.fold is not None else f"split{args.split_seed}"
     tag = args.tag or f"{name}_bag5_cap5M_w16_seed0_d64_l3"
     print(f"run {name}_moment_{args.size}", flush=True)
-    rng = np.random.default_rng(0)          # copies and frames of the training traces, in this order
-    np.random.seed(0)                       # the noise CASCADE adds to the training traces (np.random)
+    rng = np.random.default_rng(0)          # subsampling training copies and frames
+    np.random.seed(0)                       # CASCADE's artificial noise
     torch.manual_seed(0)
     moment = load_moment(args.size)
-
+    # Extract frozen MOMENT embeddings for train, val, and test
     train = build(moment, load_train_cascade(split, args.copies, rng), rng, args.frames_per_trace)
     print(f"train frames {len(train.rate)}", flush=True)
     val = build(moment, load_part(split, "val"))
     test = build(moment, load_part(split, "test"))
     print(f"val frames {len(val.rate)}, test frames {len(test.rate)} ({(test.counts > 0).mean():.1%} with a spike)",
           flush=True)
-
+    # Fit ridge regression and predict on test
     ridge, w = fit_ridge(train, val)
     prediction = ridge.predict(test.emb, w)
-
-    models = {f"MOMENT-{args.size} + linear": prediction}       # + the main run on the same frames, if found
+    # Evaluate and compare with transformer/CASCADE predictions if available
+    models = {f"MOMENT-{args.size} + linear": prediction}       
     pred_file = f"results/predictions/{tag}.npz"
     if os.path.exists(pred_file):
         pr = np.load(pred_file)
@@ -241,7 +242,7 @@ def main():
     else:
         print(f"{pred_file} not found: comparison skipped", flush=True)
     report(test, models)
-
+    # Save MOMENT test predictions
     os.makedirs("results/predictions", exist_ok=True)
     np.savez_compressed(f"results/predictions/moment_linear_{args.size}_{name}.npz",
                         moment=prediction, target=test.rate, counts=test.counts, dataset=test.dataset, neuron=test.neuron,

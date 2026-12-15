@@ -1,14 +1,7 @@
-"""CASCADE baseline: Helmchen lab's code (cascade2p/), called as-is.
-
-This module only chooses arguments and folders. Training, ground-truth
-calibration and prediction are upstream ``cascade.train_model`` /
-``cascade.predict``, unchanged.
-
-They run in a separate Python process (this file executed as a script).
-TensorFlow and PyTorch both bundle LLVM and abort with "LLVM ERROR:
-inconsistency in registered CommandLine options" when loaded into the same
-process. The notebook can therefore use the transformer and the baseline side
-by side.
+"""Thin wrapper around the upstream CASCADE baseline (cascade2p).
+Delegates training and prediction directly to 'cascade.train_model' and
+'cascade.predict'. Runs in a separate subprocess to prevent TensorFlow/PyTorch
+LLVM conflicts in the same Python process.
 """
 
 import json
@@ -18,14 +11,12 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-
 import numpy as np
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # repository root: cascade2p, also in the CASCADE subprocess
+# Ensure the repo root is on sys.path so cascade2p is importable
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  
 
-# Upstream pretrained model "OGB_zf_pDp_7.5Hz_smoothing200ms" (its config.yaml).
-# Keys not listed take upstream's config_template defaults
-# (windowsize 64, before_frac 0.5, filters 31/19/5 x 30/40/50, MSE, Adagrad).
+# Configuration from upstream model "OGB_zf_pDp_7.5Hz_smoothing200ms" (omitted keys use upstream defaults)
 OGB_ZF_7P5HZ = dict(
     sampling_rate=7.5,
     noise_levels=[2, 3, 4, 5, 6, 7],
@@ -38,25 +29,24 @@ OGB_ZF_7P5HZ = dict(
 )
 
 def train(config, ground_truth_folder, model_folder="models", overwrite=False, seed=0):
-    """Upstream ``create_model_folder`` + ``train_model`` (log streamed here).
-
-    ``config`` is an upstream config dict (``model_name``, ``training_datasets``,
-    ``sampling_rate``, ``noise_levels``, ...). ``training_datasets`` are folder
-    names inside ``ground_truth_folder`` (e.g. a split's train folder). ``seed`` fixes every random number of
-    the training (data subsampling, weight initialization, batch order), see ``_seed``.
+    """Train a CASCADE model in a subprocess (wrapping upstream 'train_model').
+    Args:
+        config: Upstream config dict (must include 'model_name' and 'training_datasets').
+        ground_truth_folder: Directory containing the 'training_datasets' subfolders.
+        model_folder: Output directory for the trained model.
+        overwrite: If True, replace an existing model with the same name.
+        seed: Random seed for deterministic training.
     """
     for dataset in config["training_datasets"]:
         mats = list((Path(ground_truth_folder) / dataset).glob("*_mini.mat"))
-        if not mats or not all(m.exists() for m in mats):  # .exists() follows symlinks
+        if not mats or not all(m.exists() for m in mats):  
             raise FileNotFoundError(f"No readable *_mini.mat in {Path(ground_truth_folder) / dataset}")
-
     model_dir = Path(model_folder) / config["model_name"]
     if model_dir.exists():
         if not overwrite:
             raise FileExistsError(f"{model_dir} exists; pass overwrite=True to retrain.")
         shutil.rmtree(model_dir)
     model_dir.parent.mkdir(parents=True, exist_ok=True)
-
     with tempfile.TemporaryDirectory() as tmp:
         config_file = Path(tmp) / "config.json"
         config_file.write_text(json.dumps(dict(config)))
@@ -64,7 +54,7 @@ def train(config, ground_truth_folder, model_folder="models", overwrite=False, s
 
 
 def predict_many(model_name, matrices, model_folder="models", threshold=0):
-    """Upstream ``cascade.predict`` on several (neurons, frames) matrices in one subprocess."""
+    """Upstream 'cascade.predict' on several (neurons, frames) matrices in one subprocess."""
     with tempfile.TemporaryDirectory() as tmp:
         np.savez(Path(tmp) / "traces.npz", *[np.atleast_2d(m) for m in matrices])
         _run_cascade("predict", model_name, model_folder, threshold, tmp, show_log=False)
@@ -73,20 +63,19 @@ def predict_many(model_name, matrices, model_folder="models", threshold=0):
 
 
 def predict(model_name, traces, model_folder="models", threshold=0):
-    """Upstream ``cascade.predict``: (neurons, frames) dF/F at the model rate -> spike rates."""
+    """Predict spike rates from (neurons, frames) dF/F traces at the model's sampling rate."""
     return predict_many(model_name, [traces], model_folder, threshold)[0]
 
 
 def _seed(seed):
-    """Same training for the same seed: Python, NumPy and TensorFlow random numbers, and deterministic TensorFlow
-    kernels (on a GPU some are otherwise nondeterministic)."""
+    """Seed Python, NumPy, and TensorFlow, and enable deterministic TF operations."""
     import tensorflow as tf
     tf.keras.utils.set_random_seed(seed)
     tf.config.experimental.enable_op_determinism()
 
 
 def _run_cascade(*args, show_log=True):
-    """Run this file as a script in a fresh process and stream its output."""
+    """Run this file as a script in a new process and stream its output."""
     env = dict(os.environ, TF_CPP_MIN_LOG_LEVEL="2", PYTHONUNBUFFERED="1")
     proc = subprocess.Popen([sys.executable, __file__, *map(str, args)], env=env,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -99,9 +88,8 @@ def _run_cascade(*args, show_log=True):
         raise RuntimeError("CASCADE subprocess failed:\n" + "".join(log[-40:]))
 
 
-if __name__ == "__main__":  # only reached through _run_cascade
+if __name__ == "__main__":  
     from cascade2p import cascade
-
     command, *args = sys.argv[1:]
     if command == "train":
         config_file, ground_truth_folder, model_folder, seed = args
