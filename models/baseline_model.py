@@ -1,4 +1,4 @@
-"""CASCADE baseline: Helmchen lab's code, called as-is (see cascade2p/VENDORED.md).
+"""CASCADE baseline: Helmchen lab's code (cascade2p/), called as-is.
 
 This module only chooses arguments and folders. Training, ground-truth
 calibration and prediction are upstream ``cascade.train_model`` /

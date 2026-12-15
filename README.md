@@ -103,7 +103,7 @@ It needs `results/predictions/` (including the `lodo_*.npz` runs of `models/wind
 | `models/window_transformer.py` | split, training data, transformer, CASCADE retraining, scoring, predictions |
 | `common.py` | constants (frame rate, window, trimming, indicators) and helpers shared by the scripts |
 | `models/baseline_model.py` | CASCADE wrapper (train / predict in a subprocess) |
-| `cascade2p/` | CASCADE, vendored unmodified apart from NumPy 2 / SciPy fixes and a data cap (`cascade2p/VENDORED.md`) |
+| `cascade2p/` | CASCADE, copied from the [official repository](https://github.com/HelmchenLabSoftware/Cascade) (license in `cascade2p/LICENSE`) |
 | `models/moment_frame_probe.py` | frozen MOMENT-1-base embeddings + ridge regression |
 | `analysis.py` | every table and figure of the report from the saved predictions (CV tables, Figures 1-2, noise levels, spike counts and their calibration, leave one dataset out) |
 | `results.ipynb` | all tables and figures of the report in one notebook |
