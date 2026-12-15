@@ -127,7 +127,7 @@ layers~\cite{vaswani2017} (8 heads, feed-forward $4d$, dropout 0.2) follow, and 
 gives the rate, with a leaky ReLU (slope 0.01) during training and a ReLU at prediction. The model has about 0.2M
 parameters.
 
-\textbf{Training.} MSE loss, AdamW (learning rate $10^{-4}$, weight decay 0.05), gradient clipping at 1.0, batch
+\textbf{Training.} In PyTorch: MSE loss, AdamW (learning rate $10^{-4}$, weight decay 0.05), gradient clipping at 1.0, batch
 1024, bf16. Each batch is augmented with a gain $g \in [0.6, 1.6]$, an offset in $[-0.1, 0.1]$ and Gaussian noise
 $\sigma \le 0.05$; the noise token is updated to $n' = \sqrt{(n\,g)^2 + (34.8\,\sigma)^2}$. We keep an exponential
 moving average of the weights (decay 0.996), evaluate it on the validation neurons every 900 steps, stop at the
@@ -135,7 +135,7 @@ first check that does not improve and keep the best checkpoint. Five members are
 (drawn with replacement) and averaged. Each member samples from the capped pool (30M windows over the six noise
 levels), but early stopping ends training after 4--11M windows, 12--37\% of one epoch.
 
-\textbf{Baselines.} CASCADE is used unmodified with its default configuration (apart from three NumPy~2/SciPy
+\textbf{Baselines.} CASCADE (TensorFlow) is used unmodified with its default configuration (apart from three NumPy~2/SciPy
 import fixes that change no result): one ensemble of five networks per noise level, each trained for 10 epochs on at
 most 5M windows, its default cap; each test trace is predicted by the ensemble of the closest noise level. It runs
 in a separate process. As a general-purpose reference, a ridge regression on per-frame embeddings (512-frame input, 8 passes
@@ -267,6 +267,10 @@ A frozen general-purpose foundation
 model captures spike timing but not the spike rate, underlining the value of task-specific training.
 
 % =====================================================================
+\section*{Acknowledgements}
+We thank Daniel \todo{surname} and Mingqiao \todo{surname} of the \todo{lab name, EPFL} for hosting this project, for
+their advice throughout, and for their feedback on our results.
+
 \section*{Ethical risks}
 \todo{TODO: Ethical risks (Isaia)}
 

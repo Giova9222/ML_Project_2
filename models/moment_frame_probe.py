@@ -31,7 +31,7 @@ CHUNK = 200_000                         # training frames per block when accumul
 def parse_args():
     parser = argparse.ArgumentParser()
     parser.add_argument("--size", choices=["small", "base", "large"], default="base")
-    parser.add_argument("--split_seed", type=int, default=1)
+    parser.add_argument("--split_seed", type=int, default=0)
     parser.add_argument("--fold", type=int, default=None,
                         help="use the cross-validation fold folders work/fold<k>_seed<s>")
     parser.add_argument("--tag", default=None,
