@@ -49,8 +49,7 @@ All training runs on a GPU (we used one L40S per job on EPFL's Kuma cluster, und
 
 Every random step is seeded (split, training windows, transformer members, CASCADE retraining, MOMENT training
 traces), with deterministic cuDNN / TensorFlow kernels, so the same command trains the same models on the same
-hardware. The predictions in `results/` were made before CASCADE and MOMENT were seeded: retraining reproduces them up
-to that run-to-run variation.
+hardware. The trained models of the reported run are included (see step 1).
 
 **1. Transformer and CASCADE, one job per fold** (`k` = 0..3):
 
@@ -71,7 +70,12 @@ For fold *k* this:
 - scores both on the test neurons and saves the predictions to
   `results/predictions/fold<k>_seed0_bag5_cap5M_w16_seed0_d64_l3.npz`.
 
-`--no_train` reloads the saved members instead of training.
+`--no_train` reloads the saved members instead of training. The trained models of the reported run are in the
+repository (`window_models/fold<k>_seed0_bag5_cap5M_w16_seed0_d64_l3_m<0-4>.pt`, 0.7 MB each, and
+`results/dataset_run/models/cascade_fold<k>_seed0/`, 9 MB each), so
+`python models/window_transformer.py --fold k --split_seed 0 --max_windows 5000000 --no_train` predicts the test
+set of fold *k* with both models without training (GPU needed). Each fold's models were trained without its test
+neurons, so they are only valid on that fold.
 
 **2. MOMENT baseline** (after step 1 for the same fold, which builds `work/`):
 
@@ -105,6 +109,7 @@ It needs `results/predictions/` (including the `lodo_*.npz` runs of `models/wind
 | `results.ipynb` | all tables and figures of the report in one notebook |
 | `src/cascade_data/` | ground-truth download and indexing |
 | `slurm/` | job scripts for the Kuma cluster |
+| `window_models/`, `results/dataset_run/models/` | trained transformer members and CASCADE models of the reported run, one set per fold |
 | `results/predictions/` | test-set predictions of every model and fold (compressed `.npz`), the input of `analysis.py` |
 | `results/splits/` | the four fold splits (train / val / test neuron lists) |
 | `results/summary/` | CV tables (overall, per indicator, per dataset, per noise range) |
