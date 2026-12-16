@@ -146,9 +146,6 @@ python models/ridge_raw.py
 
 Every random step is seeded and the GPU kernels are deterministic, so a run is repeatable on the same hardware.
 
-`results/predictions/fold<k>_seed0_bag5_w16_seed0_d64_l3.npz` are runs without the 5M cap (`--max_windows 0`);
-they are not used in the report.
-
 If TensorFlow fails to compile GPU kernels (missing `ptxas`), put the CUDA compiler of the pip package on the
 path: `export PATH=$VIRTUAL_ENV/lib/python3.9/site-packages/nvidia/cuda_nvcc/bin:$PATH`.
 
