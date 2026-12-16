@@ -112,12 +112,12 @@ are downloaded from Hugging Face on the first run. Predictions: `results/predict
 
 **3. Tables and figures:**
 
-All tables and figures come from `analysis.py`, one function per analysis, from the saved predictions (no GPU).
+All tables and figures come from the `analysis/` folder, one function per analysis, from the saved predictions (no GPU).
 `results.ipynb` shows them all: by default it only reads `results/summary/` and `report/figures/`; with
 `REGENERATE = True` (first cell) it rebuilds them first. From the terminal:
 
 ```bash
-python analysis.py                 # every table and figure of the report (CV, noise levels, spike counts, leave one dataset out)
+python -m analysis.main            # every table and figure of the report (CV, noise levels, spike counts, leave one dataset out)
 ```
 
 It needs `results/predictions/` (including the `lodo_*.npz` runs of `models/window_transformer.py --lodo DSxx`) and
@@ -132,12 +132,12 @@ It needs `results/predictions/` (including the `lodo_*.npz` runs of `models/wind
 | `models/baseline_model.py` | CASCADE wrapper (train / predict in a subprocess) |
 | `cascade2p/` | CASCADE, copied from the [official repository](https://github.com/HelmchenLabSoftware/Cascade) (license in `cascade2p/LICENSE`) |
 | `models/moment_frame_probe.py` | frozen MOMENT-1-base embeddings + ridge regression |
-| `analysis.py` | every table and figure of the report from the saved predictions (CV tables, Figures 1-2, noise levels, spike counts and their calibration, leave one dataset out) |
+| `analysis/` | every table and figure of the report from the saved predictions, `cross_validation.py` (CV tables, Figures 1-2, noise levels), `spikes.py` (spike counts and their calibration), `held_out.py` (leave one dataset out), `utils.py` (shared helpers), `main.py` (all of them) |
 | `results.ipynb` | all tables and figures of the report in one notebook |
 | `src/cascade_data/` | ground-truth download and indexing |
 | `slurm/` | job scripts for the Kuma cluster |
 | `results/models/` | trained transformer members and CASCADE models of the reported runs, one set per fold and per held-out dataset |
-| `results/predictions/` | test-set predictions of every model and fold (compressed `.npz`), the input of `analysis.py` |
+| `results/predictions/` | test-set predictions of every model and fold (compressed `.npz`), the input of `analysis/` |
 | `results/splits/` | the four fold splits (train / val / test neuron lists) |
 | `results/summary/` | CV tables (overall, per indicator, per dataset, per noise range) |
 | `report/` | LaTeX source of the report (IEEE template), its figures |

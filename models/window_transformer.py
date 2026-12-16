@@ -433,7 +433,7 @@ def main():
         report(ds, [i for i, d in enumerate(dss) if d == ds], test_names, targets, predictions)
     report("all test neurons", list(range(len(dss))), test_names, targets, predictions)
     
-    # Save frame-level test predictions for downstream analysis (analysis.py)
+    # Save frame-level test predictions for downstream analysis (analysis/)
     os.makedirs("results/predictions", exist_ok=True)
     trial = np.concatenate([np.full(len(t), i) for i, t in enumerate(targets)])
     np.savez_compressed(f"results/predictions/{names.tag}.npz",
