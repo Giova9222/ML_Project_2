@@ -27,6 +27,9 @@ The transformer's correlation is higher than CASCADE's by:
   higher on 146 of the 233 neurons;
 - **+0.037** on recordings with noise level 7–11.3, noisier than CASCADE's training data (levels 2–7).
 
+Fixing the noise token to a constant lowers the transformer's correlation by 0.0115 (0.030 on noise above 7),
+in all 4 folds (appendix, `results/noise_ablation/summary.csv`).
+
 All tables are in `results/summary/`, all figures in `report/figures/`.
 
 ## Repository
@@ -37,6 +40,7 @@ All tables are in `results/summary/`, all figures in `report/figures/`.
 │   ├── window_transformer.py   split, training windows, transformer, CASCADE retraining, scoring (CV and LODO)
 │   ├── baseline_model.py       CASCADE wrapper (runs in a subprocess)
 │   ├── ridge_raw.py            ridge baseline on raw 16-frame windows (CPU)
+│   ├── noise_ablation.py       appendix: same training with a constant noise token
 │   └── final_model.py          final ensemble trained on all data, and predict() for new recordings
 ├── analysis/                   every table and figure of the report, from the saved predictions (CPU)
 │   ├── main.py                 runs all of them
@@ -47,6 +51,7 @@ All tables are in `results/summary/`, all figures in `report/figures/`.
 ├── results/
 │   ├── splits/                 the four fold splits (train / val / test neurons)
 │   ├── models/                 trained transformer and CASCADE models of every reported run, final ensemble
+│   ├── noise_ablation/         ablation weights, test predictions per fold, summary.csv
 │   ├── predictions/            test-set predictions of every model, fold and held-out dataset (.npz)
 │   └── summary/                CSV tables
 ├── cascade2p/                  CASCADE, copied unmodified from the official repository
@@ -73,14 +78,16 @@ a subprocess (`models/baseline_model.py`).
 
 ### Data
 
-The ground truth is the CASCADE database (25 datasets, DS02–DS21 and DS28–DS32, one `.mat` file per neuron).
-Download it into `data/raw/<dataset>/`:
+The ground truth is the CASCADE database (25 datasets, DS02–DS21 and DS28–DS32, one `.mat` file per neuron),
+taken from the `Ground_truth/` folder of the [CASCADE repository](https://github.com/HelmchenLabSoftware/Cascade)
+(master branch, downloaded December 2026). Download it into `data/raw/<dataset>/`:
 
 ```bash
 python src/cascade_data/cli.py download --limit 1000000
 ```
 
-Downloads can be resumed. `python src/cascade_data/cli.py list` lists the datasets.
+The download also fetches DS01 and DS22–DS27; they are not used. Downloads can be resumed.
+`python src/cascade_data/cli.py list` lists the datasets.
 
 ## Reproducing the report (no GPU)
 
@@ -143,6 +150,16 @@ python models/window_transformer.py --lodo DS30 --max_windows 5000000
 ```bash
 python models/ridge_raw.py
 ```
+
+**Noise-token ablation** (appendix): the same 4-fold runs, with the noise token fixed at 4.5 (the middle of
+levels 2–7) for every window. One run per fold, then the comparison with the full model:
+
+```bash
+python models/noise_ablation.py --fold k
+python models/noise_ablation.py --summary
+```
+
+The summary step runs on CPU from the saved predictions and writes `results/noise_ablation/summary.csv`.
 
 **Final ensemble:** `python models/final_model.py --retrain`.
 
