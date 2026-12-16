@@ -97,7 +97,7 @@ The sanity checks alone: `python -m analysis.sanity`.
 ## Using the trained model
 
 `results/models/transformer/final_model.pt` holds 5 members trained on all 25 datasets (6,300 steps each, the
-median best step of the 20 CV members). Inference runs on CPU or GPU and needs no ground truth:
+median best step of the 20 CV members). Inference needs only ΔF/F traces and their frame rate, and runs on CPU or GPU:
 
 ```python
 from models.final_model import predict
