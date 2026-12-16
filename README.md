@@ -1,206 +1,161 @@
-# Spike inference from calcium imaging: window transformer vs CASCADE
+# Spike inference from calcium imaging with a noise-conditioned window transformer
 
-CS-433 (EPFL) Machine Learning, Project 2. Marco Valerio Marmo, Isaia Mossi, Giovanni Nostro.
+CS-433 Machine Learning (EPFL), Project 2. Marco Valerio Marmo, Isaia Mossi, Giovanni Nostro.
+Hosted by the Priestley group (EPFL).
 
-A small transformer reads 16 frames (2.1 s) of ΔF/F around frame *t* and predicts the spike rate at *t*.
-It is compared with [CASCADE](https://github.com/HelmchenLabSoftware/Cascade) (Rupprecht et al., 2021) under
-identical conditions: both use CASCADE's own preprocessing (7.5 Hz, noise levels 2–7, Gaussian-smoothed
-target, σ = 0.2 s), and CASCADE is retrained from scratch on exactly the same training neurons in every fold.
-A further baseline fits ridge regression on the raw 16-frame windows.
+A small transformer reads 16 frames (2.1 s) of ΔF/F around frame *t*, plus the noise level of the trace as an
+extra token, and predicts the spike rate at *t*. It is compared with
+[CASCADE](https://github.com/HelmchenLabSoftware/Cascade) (Rupprecht et al., 2021) under identical conditions:
+both use CASCADE's preprocessing (7.5 Hz, noise levels 2–7, target smoothed with σ = 0.2 s, at most 5M windows
+per noise level), and CASCADE is retrained from scratch on the same training neurons in every fold. A ridge
+regression on the same 16-frame windows is the linear baseline.
 
-## Results (4-fold cross-validation, 233 GCaMP6/GCaMP8 test neurons)
+## Results
 
-Correlation per neuron, mean ± std over folds; MSE: median over folds.
+4-fold cross-validation by neuron, 233 GCaMP6/GCaMP8 test neurons. Pearson correlation per neuron, mean ± std
+over folds; MSE: median over folds.
 
 | Model | All | GCaMP6 | GCaMP8 | MSE |
 |---|---|---|---|---|
 | Ridge (raw windows) | 0.7634 ± 0.0159 | 0.7507 ± 0.0254 | 0.7754 ± 0.0186 | 0.0975 |
 | CASCADE | 0.8366 ± 0.0062 | 0.8497 ± 0.0149 | 0.8229 ± 0.0227 | 0.0624 |
-| Transformer | **0.8456 ± 0.0044** | 0.8523 ± 0.0143 | 0.8383 ± 0.0177 | **0.0572** |
+| Transformer | **0.8456 ± 0.0044** | **0.8523 ± 0.0143** | **0.8383 ± 0.0177** | **0.0572** |
 
-Paired difference transformer − CASCADE: +0.0089 ± 0.0031 (positive in all 4 folds). The transformer's training pool
-is capped like CASCADE's, at 5M windows per noise level. Full tables in `results/summary/`.
+- Transformer − CASCADE: +0.0089 ± 0.0031, positive in all 4 folds.
+- Leave one dataset out (11 runs): +0.0137, better on 146 of 233 neurons.
+- Noise levels 7–11.3, above CASCADE's training range: +0.037.
+
+All tables are in `results/summary/`, all figures in `report/figures/`.
+
+## Repository
+
+```
+models/
+  window_transformer.py   split, training windows, transformer, CASCADE retraining, scoring (CV and LODO)
+  baseline_model.py       CASCADE wrapper (runs in a subprocess)
+  ridge_raw.py            ridge baseline on raw 16-frame windows (CPU)
+  final_model.py          final ensemble trained on all data, and predict() for new recordings
+analysis/                 every table and figure of the report, from the saved predictions (CPU)
+  main.py                 runs all of them
+  cross_validation.py     CV tables, gain per indicator, example trace, noise levels
+  spikes.py               spike counts and their calibration
+  held_out.py             leave one dataset out
+  sanity.py               sanity checks (DS09, broken trials, high-noise neurons)
+common.py                 constants and helpers shared by models/ and analysis/
+results.ipynb             all tables and figures in one notebook
+cascade2p/                CASCADE, copied unmodified from the official repository
+src/cascade_data/         ground-truth download
+results/
+  splits/                 the four fold splits (train / val / test neurons)
+  models/                 trained transformer members and CASCADE models of every reported run, final ensemble
+  predictions/            test-set predictions of every model, fold and held-out dataset (.npz)
+  summary/                CSV tables
+report/                   LaTeX source and figures of the report
+```
 
 ## Setup
 
-Python 3.9 (the version of the Kuma cluster, where every run was made); `requirements.txt` pins the versions used.
+Python 3.9 (the version all runs were made with). `requirements.txt` pins the versions we used.
 
 ```bash
+python3.9 -m venv venv
+source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-TensorFlow (CASCADE) and PyTorch crash when loaded into one process, so `models/baseline_model.py` always runs
-CASCADE in a subprocess.
+Use the pinned TensorFlow / Keras versions: with other versions, CASCADE's saved models gave different
+predictions in our tests. TensorFlow and PyTorch crash when loaded in the same process, so CASCADE always runs in
+a subprocess (`models/baseline_model.py`).
 
-## Data
+### Data
 
-The ground truth comes from the CASCADE repository (`Ground_truth/`, one folder per dataset, one `.mat` file
-per neuron). Download all of it into `data/raw/<dataset>/`:
-
-```bash
-python src/cascade_data/cli.py download --limit 1000000     # all files of all datasets
-python src/cascade_data/cli.py list                         # available datasets
-python src/cascade_data/cli.py download --limit 1000000 --dry-run
-```
-
-Downloads are idempotent. The 25 datasets DS02–DS21 and DS28–DS32 are used.
-
-## Final Transformer ensemble
-
-From the repository root on Kuma, with the ground truth in `data/raw/` and the
-environment in `~/venvs/ml2`, run:
+The ground truth is the CASCADE database (25 datasets, DS02–DS21 and DS28–DS32, one `.mat` file per neuron).
+Download it into `data/raw/<dataset>/`:
 
 ```bash
-mkdir -p logs
-sbatch slurm/final.sbatch
+python src/cascade_data/cli.py download --limit 1000000
 ```
 
-This fits five members using all 25 datasets without holding out neurons.
-Each member runs for 6,300 bootstrap updates (the median best validation step
-across the 20 CV members), with 5M windows per noise level at most.
-The final EMA weights and configuration are saved together in
-`results/models/transformer/final_model.pt`. Copy this file to the same path
-on the inference machine. The CV and LODO checkpoints are separate.
+Downloads can be resumed. `python src/cascade_data/cli.py list` lists the datasets.
 
-With the checkpoint in place, inference runs on CUDA or CPU without ground truth:
+## Reproducing the report (no GPU)
+
+All tables and figures are computed from the saved predictions in `results/predictions/`:
+
+```bash
+python -m analysis.main
+```
+
+This writes `results/summary/*.csv` and `report/figures/*` in a few minutes. The spike-count analyses also read
+`data/raw/`. `results.ipynb` shows every table and figure; it reads the saved outputs, or rebuilds them first
+with `REGENERATE = True` in its first cell.
+
+The sanity checks alone: `python -m analysis.sanity`.
+
+## Using the trained model
+
+`results/models/transformer/final_model.pt` holds 5 members trained on all 25 datasets (6,300 steps each, the
+median best step of the 20 CV members). Inference runs on CPU or GPU and needs no ground truth:
 
 ```python
 from models.final_model import predict
-
-rates = predict(dff, frame_rate=30)
+rates = predict(dff, frame_rate=30)      # dff: (frames,) or (neurons, frames), fractional ΔF/F
 ```
 
 ```bash
 python models/final_model.py --input traces.npy --frame_rate 30 --output spikes.npy
 ```
 
-Pass finite fractional ΔF/F values shaped (frames,) or (neurons, frames).
-The output has the same shape and contains smoothed spikes/s (σ = 0.2 s).
-Traces are linearly interpolated to 7.5 Hz (at least 16 frames required).
-The ensemble mean in spikes/frame is multiplied by 7.5 and interpolated back
-to the input times, holding the last value beyond the final model sample.
-The effective resolution remains 7.5 Hz. Windows use zero padding near the
-edges, so boundary predictions are less reliable.
+Traces are resampled to 7.5 Hz (at least 16 frames), and the output is the smoothed rate in spikes/s on the
+input time grid. Predictions near the start and end of a trace are less reliable (zero padding). Without
+`final_model.pt`, or with `--retrain`, the ensemble is trained first (needs a CUDA GPU and `data/raw/`).
 
-If the checkpoint is missing, both the CLI and Python API train first
-(requires CUDA and ground truth). Without input the CLI only ensures a model
-exists. Use `--retrain` or `predict(..., retrain=True)` to refit explicitly.
+The report's numbers come from the per-fold and per-dataset models below, not from this ensemble.
 
-## Reproducing the results
+## Retraining
 
-All training runs on a GPU (we used one L40S per job on EPFL's Kuma cluster, under 4 h per fold).
+Training needs a CUDA GPU. We used one NVIDIA L40S per job on EPFL's Kuma cluster: per fold, about 16–20 min for
+the transformer and 43 min for CASCADE, plus the preprocessing. Run all commands from the repository root.
 
-Every random step is seeded (split, training windows, transformer members, CASCADE retraining), with deterministic cuDNN / TensorFlow kernels, so the same command trains the same models on the same
-hardware. The trained models of the reported run are included (see step 1). The reported runs were made before the
-CASCADE seeds and the deterministic kernels were added, so retraining gives very close but not
-bit-identical numbers; the split and the training windows are the same.
-
-**1. Transformer and CASCADE, one job per fold** (`k` = 0..3):
+**Cross-validation**, one run per fold (`k` = 0..3):
 
 ```bash
-sbatch slurm/window.sbatch --fold k --split_seed 0 --max_windows 5000000     # or: python models/window_transformer.py ...
+python models/window_transformer.py --fold k --split_seed 0 --max_windows 5000000
 ```
 
-For fold *k* this:
-- builds the split by neuron: the GCaMP6 V1 (DS09–16) and GCaMP8 (DS30–32) neurons are shuffled once
-  (seed 0) and cut into four quarters; quarter *k* is the test set, 10% of the remaining neurons of DS11,
-  DS13, DS30 and DS31 are validation, and everything else (all 25 datasets) is training. The split is
-  deterministic; the reference lists are in `results/splits/`. The per-split links go to `work/`
-  (rebuilt when missing);
-- builds the training windows with CASCADE's preprocessing and keeps a random 5M per noise level, CASCADE's
-  default cap (`--max_windows`; without it all ~12M per level are kept). Cached in `work/` (a few GB per fold);
-- trains 5 bootstrap members of the transformer (`results/models/transformer/`), then trains CASCADE on the same
-  neurons (`results/models/cascade/cascade_fold<k>_seed0/`; skipped if that model already exists);
-- scores both on the test neurons and saves the predictions to
-  `results/predictions/fold<k>_seed0_bag5_cap5M_w16_seed0_d64_l3.npz`.
+This builds the split of fold *k* (identical to `results/splits/`), the training windows (cached in `work/`, a
+few GB), trains the 5 transformer members, retrains CASCADE on the same neurons (skipped if its model already
+exists), and saves the test predictions to `results/predictions/fold<k>_seed0_bag5_cap5M_w16_seed0_d64_l3.npz`.
+Add `--no_train` to predict with the saved models instead of training.
 
-`--no_train` reloads the saved members instead of training. The trained models of the reported run are in the
-repository (`results/models/transformer/fold<k>_seed0_bag5_cap5M_w16_seed0_d64_l3_m<0-4>.pt`, 0.7 MB each, and
-`results/models/cascade/cascade_fold<k>_seed0/`, 9 MB each), so
-`python models/window_transformer.py --fold k --split_seed 0 --max_windows 5000000 --no_train` predicts the test
-set of fold *k* with both models without training (GPU needed). Each fold's models were trained without its test
-neurons, so they are only valid on that fold.
-
-**Leave one dataset out**, one job per held-out dataset (`DSxx` = DS09–DS16, DS30–DS32):
+**Leave one dataset out**, one run per held-out dataset (DS09–DS16, DS30–DS32):
 
 ```bash
-sbatch slurm/window.sbatch --lodo DSxx --max_windows 5000000
+python models/window_transformer.py --lodo DS30 --max_windows 5000000
 ```
 
-All neurons of the held-out dataset are the test set, and both models are trained on the other 24 datasets
-(validation neurons as in the folds). Predictions: `results/predictions/lodo_DSxx_seed0_bag5_cap5M_w16_seed0_d64_l3.npz`;
-trained models: `results/models/transformer/lodo_DSxx_seed0_bag5_cap5M_w16_seed0_d64_l3_m<0-4>.pt` and
-`results/models/cascade/cascade_lodo_DSxx_seed0/` (`--lodo DSxx --max_windows 5000000 --no_train` reuses them).
-
-**Uncapped training pool** (all ~12M windows per noise level instead of 5M), one job per fold:
-
-```bash
-sbatch slurm/window.sbatch --fold k --split_seed 0 --max_windows 0
-```
-
-Predictions: `results/predictions/fold<k>_seed0_bag5_w16_seed0_d64_l3.npz`. CASCADE is not retrained here: the
-model of the capped run of the same fold is reused (it has the same name). These runs are not in the report; they show the effect of the cap.
-
-**2. Raw-window ridge baseline** (CPU, independent of step 1):
+**Ridge baseline** (CPU, all four folds, then `results/summary/ridge_raw.csv`):
 
 ```bash
 python models/ridge_raw.py
 ```
 
-Uses the four neuron partitions in `results/splits/` and the same CASCADE preprocessing
-as the capped transformer (seed 0, up to 5M windows per noise level). The only inputs
-are 16 raw fluorescence samples, standardized using training statistics per position.
-Ridge minimizes mean squared error plus lambda times the squared weight norm, with
-an unpenalized intercept. Select lambda among powers of ten from 1e-6 through 1 by
-validation correlation per neuron after clipping predictions at zero. Test trials
-are trimmed by 32 frames on each side, as for the transformer.
+**Final ensemble:** `python models/final_model.py --retrain`.
 
-Each `results/predictions/ridge_raw_fold<k>_seed0.npz` stores predictions, targets,
-neuron IDs, validation scores and coefficients in raw input units. Use `--fold k`
-for a single fold or `--summary` to rebuild `results/summary/ridge_raw.csv` from all
-four files. The CV row reports mean correlations and median MSE across folds.
+Every random step is seeded and the GPU kernels are deterministic, so a run is repeatable on the same hardware.
+The reported runs were made before the CASCADE seeds and deterministic kernels were added, so retraining gives
+very close but not bit-identical numbers.
 
-**3. Tables and figures:**
+`results/predictions/fold<k>_seed0_bag5_w16_seed0_d64_l3.npz` are runs without the 5M cap (`--max_windows 0`);
+they are not used in the report.
 
-All tables and figures come from the `analysis/` folder, one function per analysis, from the saved predictions (no GPU).
-`results.ipynb` shows them all: by default it only reads `results/summary/` and `report/figures/`; with
-`REGENERATE = True` (first cell) it rebuilds them first. From the terminal:
+If TensorFlow fails to compile GPU kernels (missing `ptxas`), put the CUDA compiler of the pip package on the
+path: `export PATH=$VIRTUAL_ENV/lib/python3.9/site-packages/nvidia/cuda_nvcc/bin:$PATH`.
 
-```bash
-python -m analysis.main            # every table and figure of the report (CV, noise levels, spike counts, leave one dataset out)
-```
+## External code and data
 
-It needs `results/predictions/` (including the `lodo_*.npz` runs of `models/window_transformer.py --lodo DSxx`) and
-`data/raw/`.
-
-Run `python -m analysis.sanity` to check the effect of excluding DS09 and broken trials,
-count GCaMP8 neurons above noise level 7 and compare the paired tests by neuron and by dataset.
-This only needs the saved predictions and writes `results/summary/sanity_checks.csv`.
-
-## Files
-
-| File | Role |
-|---|---|
-| `models/window_transformer.py` | split, training data, transformer, CASCADE retraining, scoring, predictions |
-| `common.py` | constants (frame rate, window, trimming, indicators) and helpers shared by the scripts |
-| `models/baseline_model.py` | CASCADE wrapper (train / predict in a subprocess) |
-| `cascade2p/` | CASCADE, copied from the [official repository](https://github.com/HelmchenLabSoftware/Cascade) (license in `cascade2p/LICENSE`) |
-| `models/ridge_raw.py` | ridge regression on raw 16-frame windows, validation and 4-fold scores |
-| `analysis/` | every table and figure of the report from the saved predictions, `cross_validation.py` (CV tables, Figures 1-2, noise levels), `spikes.py` (spike counts and their calibration), `held_out.py` (leave one dataset out), `utils.py` (shared helpers), `main.py` (all of them) |
-| `results.ipynb` | all tables and figures of the report in one notebook |
-| `src/cascade_data/` | ground-truth download and indexing |
-| `slurm/` | job scripts for the Kuma cluster |
-| `results/models/` | trained transformer members and CASCADE models of the reported runs, one set per fold and per held-out dataset |
-| `results/predictions/` | test-set predictions of every model and fold (compressed `.npz`), the input of `analysis/` |
-| `results/splits/` | the four fold splits (train / val / test neuron lists) |
-| `results/summary/` | CV tables (overall, per indicator, per dataset, per noise range) |
-| `report/` | LaTeX source of the report (IEEE template), its figures |
-
-## External code, models and data
-
-- **CASCADE** (Rupprecht et al., *Nature Neuroscience* 24, 2021): baseline and preprocessing. The code in `cascade2p/`
-  is copied from the [official repository](https://github.com/HelmchenLabSoftware/Cascade) (license in
-  `cascade2p/LICENSE`).
-- **CASCADE ground-truth database** (same paper): all training and test data, downloaded by `src/cascade_data/`.
-- **Libraries**: PyTorch (transformer), TensorFlow / Keras (CASCADE), NumPy, SciPy, h5py, matplotlib,
-  pandas, Jupyter, PyYAML and ruamel.yaml; see `requirements.txt`.
+- **CASCADE** (Rupprecht et al., *Nature Neuroscience* 24, 2021): baseline, preprocessing and ground-truth
+  database. `cascade2p/` is copied from the [official repository](https://github.com/HelmchenLabSoftware/Cascade)
+  (license in `cascade2p/LICENSE`).
+- **Libraries:** PyTorch, TensorFlow / Keras, NumPy, SciPy, h5py, matplotlib, pandas, Jupyter, PyYAML,
+  ruamel.yaml.
