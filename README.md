@@ -21,9 +21,11 @@ over folds; MSE: median over folds.
 | CASCADE | 0.8366 ± 0.0062 | 0.8497 ± 0.0149 | 0.8229 ± 0.0227 | 0.0624 |
 | Transformer | **0.8456 ± 0.0044** | **0.8523 ± 0.0143** | **0.8383 ± 0.0177** | **0.0572** |
 
-- Transformer − CASCADE: +0.0089 ± 0.0031, positive in all 4 folds.
-- Leave one dataset out (11 runs): +0.0137, better on 146 of 233 neurons.
-- Noise levels 7–11.3, above CASCADE's training range: +0.037.
+The transformer's correlation is higher than CASCADE's by:
+- **+0.0089 ± 0.0031** in cross-validation, in all 4 folds;
+- **+0.0137** when the test dataset is left out of training entirely (11 runs, one per dataset), and
+  higher on 146 of the 233 neurons;
+- **+0.037** on recordings with noise level 7–11.3, noisier than CASCADE's training data (levels 2–7).
 
 All tables are in `results/summary/`, all figures in `report/figures/`.
 
