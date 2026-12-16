@@ -55,7 +55,7 @@ def lodo(run=RUN, out=f"{SUMMARY}/lodo_by_dataset.csv", fig_out=f"{FIGURES}/lodo
                             for ds in dss], fontsize=6)
         ax.text(-0.02, -0.03, "DS\nGCaMP\n$n$", transform=ax.transAxes, ha="right", va="top", fontsize=6,
                 color="#555555")
-        ax.set_ylabel("transformer − CASCADE\n(correlation per neuron)")
+        ax.set_ylabel("transformer - CASCADE\n(correlation per neuron)")
         ax.set_xlabel("held-out dataset (never seen in training)")
         fig.tight_layout()
         save_figure(fig, path(fig_out))

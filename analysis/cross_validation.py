@@ -11,7 +11,7 @@ from .utils import COLORS, FIGURES, FOLDS, GRAY, PREDICTIONS, RUN, STYLE, SUMMAR
 MODELS = ["Ridge (raw windows)", "CASCADE", "Transformer"]
 NOISE_MODELS = ["CASCADE", "Transformer"]     # the noise-range table compares the transformer with CASCADE only
 FAMILIES = {"All": None, "GCaMP6": "GCaMP6", "GCaMP8": "GCaMP8"}
-AUGMENTED_MAX = 11.33   # highest noise token after augmentation: sqrt((7 * 1.6)^2 + (34.8 * 0.05)^2)
+AUGMENTED_MAX = 11.33   # highest noise token after augmentation
 NOISE_RANGES = {"below 2 (cleaner than training)": lambda n: n < 2,
                 "2-7 (training range)": lambda n: (n >= 2) & (n <= 7),
                 "7-11.3 (above training, inside augmentation)": lambda n: (n > 7) & (n <= AUGMENTED_MAX),

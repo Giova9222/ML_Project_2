@@ -1,4 +1,6 @@
-"""Fit the final ensemble on all datasets or reuse it for spike inference."""
+"""Train the final 5-member WindowTransformer ensemble on all datasets or run spike-rate inference.
+Saves and loads the ensemble checkpoint at 'final_model.pt' and outputs smoothed spike rates (spikes/s).
+"""
 import argparse
 from pathlib import Path
 import sys
@@ -19,7 +21,8 @@ MAX_WINDOWS = 5_000_000
 
 
 def train():
-    """Fit five bootstrap members and publish only a complete ensemble."""
+    """Fit five ensemble members on all datasets and save the checkpoint atomically."""
+    # Verify that raw ground-truth datasets and a CUDA GPU are available
     folders = [Path(ROOT) / "data" / "raw" / ds for ds in wt.ALL]
     missing = [p.name for p in folders if not any(p.glob("*_mini.mat"))]
     if missing:
@@ -29,6 +32,7 @@ def train():
     if not torch.cuda.is_available():
         raise RuntimeError("Training requires a CUDA GPU.")
 
+    # Build the full training set, verify coverage, and move tensors to GPU
     np.random.seed(0)
     torch.backends.cudnn.deterministic = True
     torch.backends.cudnn.benchmark = False
@@ -39,19 +43,22 @@ def train():
         raise RuntimeError("Missing datasets or noise levels after preprocessing. Check the training log.")
     data = [torch.as_tensor(a, device="cuda", dtype=torch.float32) for a in (X, Y, noise)]
     del X, Y, noise, ds
+
+    # Train each ensemble member with a fixed seed and check for non-finite weights
     architecture = dict(length=WIN, d=64, layers=3, heads=8)
     args = SimpleNamespace(window=WIN, d=architecture["d"], layers=architecture["layers"], epochs=1)
     states = []
     for seed in range(MEMBERS):
         print(f"Training member {seed + 1}/{MEMBERS} for {STEPS} steps", flush=True)
         torch.manual_seed(seed)
-        # No validation pass: train_member returns the last EMA weights.
+        # No validation pass: train_member returns the last EMA weights
         model = wt.train_member(args, *data, steps=STEPS, val=None, edge=0, check_every=STEPS + 1)
         state = model.cpu().state_dict()
         if not all(torch.isfinite(t).all() for t in state.values()):
             raise RuntimeError(f"Non-finite weights in member {seed}")
         states.append(state)
 
+    # Write the complete ensemble checkpoint atomically via a temporary file
     checkpoint = dict(architecture=architecture, members=states, fs=FS, smoothing=SMOOTHING,
                       steps=STEPS, max_windows=MAX_WINDOWS, datasets=wt.ALL,
                       batch_size=wt.BATCH, noise_levels=list(wt.NOISE_LEVELS))
@@ -67,6 +74,7 @@ def train():
 
 
 def load_models(device):
+    """Load the saved ensemble checkpoint and return all members in eval mode on 'device'."""
     checkpoint = torch.load(CHECKPOINT, map_location="cpu", weights_only=True)
     if checkpoint["fs"] != FS or len(checkpoint["members"]) != MEMBERS:
         raise ValueError("Incompatible sampling rate or incomplete ensemble")
@@ -79,7 +87,11 @@ def load_models(device):
 
 
 def predict(dff, frame_rate, *, retrain=False):
-    """Return smoothed spikes/s on the input time grid, training if needed."""
+    """Predict smoothed spike rates (spikes/s) on the input time grid, training first if needed.
+    Resamples each dF/F trace from 'frame_rate' to 'FS' Hz, estimates its noise level, runs
+    batched ensemble inference, and interpolates predictions back to the input timestamps.
+    """
+    # Validate input traces, sampling rate, and resampled length
     dff = np.asarray(dff, dtype=np.float32)
     if dff.ndim not in (1, 2) or not dff.size or not np.isfinite(dff).all():
         raise ValueError("Expected finite dF/F values shaped (frames,) or (neurons, frames)")
@@ -89,10 +101,14 @@ def predict(dff, frame_rate, *, retrain=False):
     grid = np.arange(int(np.floor(times[-1] * FS + 1e-9)) + 1) / FS
     if len(grid) < WIN:
         raise ValueError(f"Need at least {WIN} frames after resampling to {FS} Hz")
+
+    # Train if requested or missing, then load the ensemble onto the available device
     if retrain or not CHECKPOINT.exists():
         train()
     device = "cuda" if torch.cuda.is_available() else "cpu"
     models = load_models(device)
+
+    # Resample each trace, run batched ensemble inference, and interpolate back to the input grid
     result = np.empty_like(np.atleast_2d(dff))
     with torch.inference_mode():
         for row, trace in enumerate(np.atleast_2d(dff)):
@@ -110,12 +126,15 @@ def predict(dff, frame_rate, *, retrain=False):
 
 
 def main():
+    # Parse command-line arguments
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path, help="NumPy .npy file with dF/F traces")
     parser.add_argument("--frame_rate", type=float, help="input sampling rate in Hz")
     parser.add_argument("--output", type=Path, help="output .npy file (default: spikes.npy)")
     parser.add_argument("--retrain", action="store_true", help="replace the saved ensemble after training")
     args = parser.parse_args()
+
+    # Handle train-only mode when no input file is given
     if args.input is None:
         if args.frame_rate is not None or args.output is not None:
             parser.error("--frame_rate and --output require --input")
@@ -124,6 +143,8 @@ def main():
         else:
             print(f"Model already available at {CHECKPOINT}")
         return
+
+    # Validate inference arguments, run prediction, and save output
     if args.frame_rate is None:
         parser.error("--input requires --frame_rate")
     output = args.output or Path("spikes.npy")
