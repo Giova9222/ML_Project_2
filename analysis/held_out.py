@@ -9,7 +9,7 @@ from .utils import COLORS, FIGURES, PREDICTIONS, RUN, STYLE, SUMMARY, path, save
 def lodo(run=RUN, out=f"{SUMMARY}/lodo_by_dataset.csv", fig_out=f"{FIGURES}/lodo.pdf"):
     """Evaluate generalization to unseen datasets from 'window_transformer.py --lodo' runs.
     Computes per-neuron correlations, paired differences (transformer minus CASCADE), win counts,
-    and Wilcoxon p-values per held-out dataset (excluding broken trials), writes the summary CSV,
+    and p-values (Wilcoxon signed-rank) per held-out dataset (excluding broken trials), writes the summary CSV,
     and plots per-dataset paired differences (bars = mean, dots = individual neurons).
     """
     # Compute per-neuron correlations and paired differences for each held-out dataset
@@ -36,7 +36,7 @@ def lodo(run=RUN, out=f"{SUMMARY}/lodo_by_dataset.csv", fig_out=f"{FIGURES}/lodo
                  f"{int((all_diff > 0).sum())}/{len(all_diff)}",
                  f"{wilcoxon(all_diff).pvalue:.3g}" if len(all_diff) > 1 else ""])
     write_csv(path(out), ["held_out", "indicator", "neurons", "cascade", "transformer", "difference",
-                          "transformer_better", "wilcoxon_p"], rows)
+                          "transformer_better", "p_value"], rows)
     for r in rows:
         print("  ".join(str(v) for v in r))
 
@@ -55,7 +55,7 @@ def lodo(run=RUN, out=f"{SUMMARY}/lodo_by_dataset.csv", fig_out=f"{FIGURES}/lodo
                             for ds in dss], fontsize=6)
         ax.text(-0.02, -0.03, "DS\nGCaMP\n$n$", transform=ax.transAxes, ha="right", va="top", fontsize=6,
                 color="#555555")
-        ax.set_ylabel("transformer - CASCADE\n(correlation per neuron)")
+        ax.set_ylabel("transformer − CASCADE\n(correlation per neuron)")
         ax.set_xlabel("held-out dataset (never seen in training)")
         fig.tight_layout()
         save_figure(fig, path(fig_out))

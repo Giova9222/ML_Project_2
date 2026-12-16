@@ -310,7 +310,7 @@ def noise_levels(run=RUN, bins=(0, 2, 3, 4, 5, 7, 50), family=None, out=f"{FIGUR
         a2.axhline(0, color="#333333", lw=0.7)
         a2.errorbar(x, np.nanmean(diff, 0), yerr=np.nanstd(diff, 0, ddof=1), marker="o", ms=3, lw=1, capsize=2,
                     color="#555555")
-        a2.set_ylabel("transformer\n- CASCADE")
+        a2.set_ylabel("transformer\n− CASCADE")
         a2.set_xticks(x)
         a2.set_xticklabels([f"{lab}\n$n$={n}" for lab, n in zip(labels, neurons)], fontsize=6)
         a2.set_xlabel("noise level of the test trial (% s$^{1/2}$)")
