@@ -145,8 +145,6 @@ python models/ridge_raw.py
 **Final ensemble:** `python models/final_model.py --retrain`.
 
 Every random step is seeded and the GPU kernels are deterministic, so a run is repeatable on the same hardware.
-The reported runs were made before the CASCADE seeds and deterministic kernels were added, so retraining gives
-very close but not bit-identical numbers.
 
 `results/predictions/fold<k>_seed0_bag5_w16_seed0_d64_l3.npz` are runs without the 5M cap (`--max_windows 0`);
 they are not used in the report.
