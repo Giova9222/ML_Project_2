@@ -30,27 +30,29 @@ All tables are in `results/summary/`, all figures in `report/figures/`.
 ## Repository
 
 ```
-models/
-  window_transformer.py   split, training windows, transformer, CASCADE retraining, scoring (CV and LODO)
-  baseline_model.py       CASCADE wrapper (runs in a subprocess)
-  ridge_raw.py            ridge baseline on raw 16-frame windows (CPU)
-  final_model.py          final ensemble trained on all data, and predict() for new recordings
-analysis/                 every table and figure of the report, from the saved predictions (CPU)
-  main.py                 runs all of them
-  cross_validation.py     CV tables, gain per indicator, example trace, noise levels
-  spikes.py               spike counts and their calibration
-  held_out.py             leave one dataset out
-  sanity.py               sanity checks (DS09, broken trials, high-noise neurons)
-common.py                 constants and helpers shared by models/ and analysis/
-results.ipynb             all tables and figures in one notebook
-cascade2p/                CASCADE, copied unmodified from the official repository
-src/cascade_data/         ground-truth download
-results/
-  splits/                 the four fold splits (train / val / test neurons)
-  models/                 trained transformer members and CASCADE models of every reported run, final ensemble
-  predictions/            test-set predictions of every model, fold and held-out dataset (.npz)
-  summary/                CSV tables
-report/                   LaTeX source and figures of the report
+.
+├── models/
+│   ├── window_transformer.py   split, training windows, transformer, CASCADE retraining, scoring (CV and LODO)
+│   ├── baseline_model.py       CASCADE wrapper (runs in a subprocess)
+│   ├── ridge_raw.py            ridge baseline on raw 16-frame windows (CPU)
+│   └── final_model.py          final ensemble trained on all data, and predict() for new recordings
+├── analysis/                   every table and figure of the report, from the saved predictions (CPU)
+│   ├── main.py                 runs all of them
+│   ├── cross_validation.py     CV tables, gain per indicator, example trace, noise levels
+│   ├── spikes.py               spike counts and their calibration
+│   ├── held_out.py             leave one dataset out
+│   └── sanity.py               sanity checks (DS09, broken trials, high-noise neurons)
+├── results/
+│   ├── splits/                 the four fold splits (train / val / test neurons)
+│   ├── models/                 trained transformer and CASCADE models of every reported run, final ensemble
+│   ├── predictions/            test-set predictions of every model, fold and held-out dataset (.npz)
+│   └── summary/                CSV tables
+├── cascade2p/                  CASCADE, copied unmodified from the official repository
+├── src/cascade_data/           ground-truth download
+├── report/                     LaTeX source and figures of the report
+├── common.py                   constants and helpers shared by models/ and analysis/
+├── results.ipynb               all tables and figures in one notebook
+└── requirements.txt
 ```
 
 ## Setup
