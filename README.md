@@ -45,6 +45,47 @@ python src/cascade_data/cli.py download --limit 1000000 --dry-run
 
 Downloads are idempotent. The 25 datasets DS02–DS21 and DS28–DS32 are used.
 
+## Final Transformer ensemble
+
+From the repository root on Kuma, with the ground truth in `data/raw/` and the
+environment in `~/venvs/ml2`, run:
+
+```bash
+mkdir -p logs
+sbatch slurm/final.sbatch
+```
+
+This fits five members using all 25 datasets without holding out neurons.
+Each member runs for 6,300 bootstrap updates (the median best validation step
+across the 20 CV members), with 5M windows per noise level at most.
+The final EMA weights and configuration are saved together in
+`results/models/transformer/final_model.pt`. Copy this file to the same path
+on the inference machine. The CV and LODO checkpoints are separate.
+
+With the checkpoint in place, inference runs on CUDA or CPU without ground truth:
+
+```python
+from models.final_model import predict
+
+rates = predict(dff, frame_rate=30)
+```
+
+```bash
+python models/final_model.py --input traces.npy --frame_rate 30 --output spikes.npy
+```
+
+Pass finite fractional ΔF/F values shaped (frames,) or (neurons, frames).
+The output has the same shape and contains smoothed spikes/s (σ = 0.2 s).
+Traces are linearly interpolated to 7.5 Hz (at least 16 frames required).
+The ensemble mean in spikes/frame is multiplied by 7.5 and interpolated back
+to the input times, holding the last value beyond the final model sample.
+The effective resolution remains 7.5 Hz. Windows use zero padding near the
+edges, so boundary predictions are less reliable.
+
+If the checkpoint is missing, both the CLI and Python API train first
+(requires CUDA and ground truth). Without input the CLI only ensures a model
+exists. Use `--retrain` or `predict(..., retrain=True)` to refit explicitly.
+
 ## Reproducing the results
 
 All training runs on a GPU (we used one L40S per job on EPFL's Kuma cluster, under 4 h per fold).
