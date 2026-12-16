@@ -40,6 +40,7 @@ CASCADE_FOLDER = "results/models/cascade"
 TRANSFORMER_FOLDER = "results/models/transformer"
 BATCH = 1024
 NOISE_PER_STD = 34.8                    # Gaussian std to CASCADE noise level at 7.5 Hz
+DEVICE = "cuda" if torch.cuda.is_available() else "cpu"     # CPU works for prediction (--no_train); training needs a GPU
 
 
 def parse_args():
@@ -230,7 +231,7 @@ class WindowTransformer(torch.nn.Module):
 
 
 def new_model(args):
-    return WindowTransformer(args.window, d=args.d, layers=args.layers).cuda()
+    return WindowTransformer(args.window, d=args.d, layers=args.layers).to(DEVICE)
 
 
 def train_member(args, X, Y, noise, steps, val, edge, batch_size=BATCH, patience=1, check_every=900,
@@ -239,7 +240,7 @@ def train_member(args, X, Y, noise, steps, val, edge, batch_size=BATCH, patience
     Returns the best EMA model by validation correlation, or None if predictions collapse to a constant.
     """
     model = new_model(args)
-    opt = torch.optim.AdamW(model.parameters(), lr=1e-4, weight_decay=0.05, fused=True)
+    opt = torch.optim.AdamW(model.parameters(), lr=1e-4, weight_decay=0.05, fused=DEVICE == "cuda")
     # Exponential moving average of weights for validation and inference
     ema = torch.optim.swa_utils.AveragedModel(
         model, multi_avg_fn=torch.optim.swa_utils.get_ema_multi_avg_fn(ema_decay))
@@ -250,13 +251,13 @@ def train_member(args, X, Y, noise, steps, val, edge, batch_size=BATCH, patience
         losses = []
         for step in range(steps):
             # Sample a bootstrap batch and apply gain, offset, and Gaussian noise augmentation
-            idx = torch.randint(0, len(X), (batch_size,), device="cuda")            
-            gain = torch.empty(len(idx), 1, device="cuda").uniform_(0.6, 1.6)    
-            offset = torch.empty(len(idx), 1, device="cuda").uniform_(-0.1, 0.1)  
-            sigma = torch.empty(len(idx), 1, device="cuda").uniform_(0, 0.05)     
+            idx = torch.randint(0, len(X), (batch_size,), device=DEVICE)            
+            gain = torch.empty(len(idx), 1, device=DEVICE).uniform_(0.6, 1.6)    
+            offset = torch.empty(len(idx), 1, device=DEVICE).uniform_(-0.1, 0.1)  
+            sigma = torch.empty(len(idx), 1, device=DEVICE).uniform_(0, 0.05)     
             x = X[idx] * gain + offset + sigma * torch.randn_like(X[idx])
             n = torch.sqrt((noise[idx] * gain.squeeze(1)) ** 2 + (NOISE_PER_STD * sigma.squeeze(1)) ** 2)
-            with torch.autocast("cuda", dtype=torch.bfloat16):
+            with torch.autocast(DEVICE, dtype=torch.bfloat16):
                 loss = torch.nn.functional.mse_loss(model(x, n), Y[idx])
             opt.zero_grad()
             loss.backward()
@@ -291,7 +292,7 @@ def train_member(args, X, Y, noise, steps, val, edge, batch_size=BATCH, patience
 
 def train_members(args, names, X, Y, noise, val, edge):
     """Train and save all bagged models, keeping None for dropped members to preserve indices."""
-    Xg, Yg, Ng = (torch.as_tensor(a, dtype=torch.float32, device="cuda") for a in (X, Y, noise))
+    Xg, Yg, Ng = (torch.as_tensor(a, dtype=torch.float32, device=DEVICE) for a in (X, Y, noise))
     steps = (len(Xg) + BATCH - 1) // BATCH        
     models = []
     for k in range(args.members):
@@ -313,7 +314,7 @@ def load_members(args, names):
             models.append(None)
             continue
         m = new_model(args)
-        m.load_state_dict(torch.load(path))
+        m.load_state_dict(torch.load(path, map_location=DEVICE))
         models.append(m)
     return models
 
@@ -334,8 +335,8 @@ def windows(trace, size):
 
 
 def predict_transformer(model, trace):
-    X = torch.tensor(np.ascontiguousarray(windows(trace, model.length))).float().cuda()
-    noise = torch.full((len(X),), noise_level(trace)).float().cuda()
+    X = torch.tensor(np.ascontiguousarray(windows(trace, model.length))).float().to(DEVICE)
+    noise = torch.full((len(X),), noise_level(trace)).float().to(DEVICE)
     model.eval()
     with torch.no_grad():
         return model(X, noise).float().cpu().numpy()

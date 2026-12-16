@@ -16,6 +16,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))) 
 from cascade2p import utils
 from common import EDGE, FS, SMOOTHING, WIN, load_trials, neuron_scores
 
+DEVICE = "cuda" if torch.cuda.is_available() else "cpu"     # CPU works but is slow
+
 SEQ, PATCH = 512, 8                     # MOMENT input length and patch length
 SIGMA = SMOOTHING * FS                  # Gaussian smoothing sigma (in frames)
 NOISE_LEVELS = range(2, 8)              # CASCADE training noise levels
@@ -37,11 +39,11 @@ def parse_args():
 
 
 def load_moment(size):
-    """Load a frozen pretrained MOMENT-1 model in embedding mode on GPU."""
+    """Load a frozen pretrained MOMENT-1 model in embedding mode (GPU if available)."""
     from momentfm import MOMENTPipeline
     moment = MOMENTPipeline.from_pretrained(f"AutonLab/MOMENT-1-{size}", model_kwargs={"task_name": "embedding"})
     moment.init()
-    moment = moment.cuda().eval()
+    moment = moment.to(DEVICE).eval()
     print(f"MOMENT-1-{size} loaded (frozen)", flush=True)
     return moment
 
@@ -88,7 +90,7 @@ def patch_embeddings(moment, trace):
         piece = trace[c * SEQ:(c + 1) * SEQ]
         x[c, :len(piece)] = piece
         mask[c, :len(piece)] = 1
-    out = moment.embed(x_enc=torch.tensor(x).unsqueeze(1).cuda(), input_mask=torch.tensor(mask).cuda(),
+    out = moment.embed(x_enc=torch.tensor(x).unsqueeze(1).to(DEVICE), input_mask=torch.tensor(mask).to(DEVICE),
                        reduction="none").embeddings                                 
     return out[:, 0].reshape(-1, out.shape[-1]).float().cpu().numpy()
 
@@ -141,22 +143,22 @@ class Ridge:
         self.mu, self.sd = F.mean(0), F.std(0) + 1e-6
         self.n = len(Y)
         d = F.shape[1] + 1
-        self.XtX = torch.zeros(d, d, dtype=torch.float64, device="cuda")
-        self.Xty = torch.zeros(d, dtype=torch.float64, device="cuda")
+        self.XtX = torch.zeros(d, d, dtype=torch.float64, device=DEVICE)
+        self.Xty = torch.zeros(d, dtype=torch.float64, device=DEVICE)
         for i in range(0, len(F), CHUNK):
-            X = torch.tensor((F[i:i + CHUNK] - self.mu) / self.sd, dtype=torch.float64, device="cuda")
-            X = torch.cat([X, torch.ones(len(X), 1, dtype=torch.float64, device="cuda")], 1)     # bias column
-            y = torch.tensor(Y[i:i + CHUNK], dtype=torch.float64, device="cuda")
+            X = torch.tensor((F[i:i + CHUNK] - self.mu) / self.sd, dtype=torch.float64, device=DEVICE)
+            X = torch.cat([X, torch.ones(len(X), 1, dtype=torch.float64, device=DEVICE)], 1)     # bias column
+            y = torch.tensor(Y[i:i + CHUNK], dtype=torch.float64, device=DEVICE)
             self.XtX += X.T @ X
             self.Xty += X.T @ y
 
     def solve(self, lam):
-        reg = lam * self.n * torch.eye(self.XtX.shape[0], dtype=torch.float64, device="cuda") / 1e4
+        reg = lam * self.n * torch.eye(self.XtX.shape[0], dtype=torch.float64, device=DEVICE) / 1e4
         reg[-1, -1] = 0                                        # no penalty on the bias
         return torch.linalg.solve(self.XtX + reg, self.Xty)
 
     def predict(self, F, w):
-        X = torch.tensor((F - self.mu) / self.sd, dtype=torch.float64, device="cuda")
+        X = torch.tensor((F - self.mu) / self.sd, dtype=torch.float64, device=DEVICE)
         return (X @ w[:-1] + w[-1]).clamp(min=0).cpu().numpy()          # rates are not negative
 
 

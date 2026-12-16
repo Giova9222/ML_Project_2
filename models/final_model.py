@@ -27,7 +27,7 @@ def train():
             f"Training needs ground truth in data/raw/ ({', '.join(missing)}). "
             f"Download the data or place a trained checkpoint at {CHECKPOINT}.")
     if not torch.cuda.is_available():
-        raise RuntimeError("Training requires CUDA. Run sbatch slurm/final.sbatch on Kuma.")
+        raise RuntimeError("Training requires a CUDA GPU.")
 
     np.random.seed(0)
     torch.backends.cudnn.deterministic = True

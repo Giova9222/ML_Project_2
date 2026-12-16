@@ -30,3 +30,6 @@ env/
 !/results/models/cascade/cascade_lodo_DS??_seed0/
 /figures_fig2/
 /report/*.pdf
+
+# cluster job scripts, kept locally only
+/slurm/
