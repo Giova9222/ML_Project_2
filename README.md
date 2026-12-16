@@ -184,6 +184,10 @@ python -m analysis.main            # every table and figure of the report (CV, n
 It needs `results/predictions/` (including the `lodo_*.npz` runs of `models/window_transformer.py --lodo DSxx`) and
 `data/raw/`.
 
+Run `python -m analysis.sanity` to check the effect of excluding DS09 and broken trials,
+count GCaMP8 neurons above noise level 7 and compare the paired tests by neuron and by dataset.
+This only needs the saved predictions and writes `results/summary/sanity_checks.csv`.
+
 ## Files
 
 | File | Role |

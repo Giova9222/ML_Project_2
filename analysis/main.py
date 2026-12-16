@@ -10,6 +10,7 @@ Usage:
 import matplotlib
 from analysis.cross_validation import cv_tables, fig_results, noise_levels, traces
 from analysis.held_out import lodo
+from analysis.sanity import sanity_checks
 from analysis.spikes import spike_count_calibration, spike_counts
 from analysis.utils import FIGURES
 
@@ -23,6 +24,7 @@ def all_results():
     spike_counts()
     spike_count_calibration()
     lodo()
+    sanity_checks()
 
 
 if __name__ == "__main__":

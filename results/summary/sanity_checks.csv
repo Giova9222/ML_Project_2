@@ -1,0 +1,9 @@
+metric,change,original,after
+"Fold 1 MSE, CASCADE",noise <= 50,0.4745,0.0571
+"Fold 1 MSE, Transformer",noise <= 50,0.0757,0.0470
+"Fold 1 MSE, Ridge (raw windows)",noise <= 50,2.0854,0.0922
+"Fold 1 MSE, MOMENT (frozen) + ridge",noise <= 50,0.0473,0.0476
+CV gain,without DS09,0.0089,0.0086
+LODO gain,without DS09,0.0137,0.0133
+LODO Wilcoxon p,datasets instead of neurons,7.75e-10,0.123
+Neurons above 7,GCaMP8 only,33,33
