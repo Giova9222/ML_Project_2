@@ -116,7 +116,7 @@ The report's numbers come from the per-fold and per-dataset models below, not fr
 
 ## Retraining
 
-Training needs a CUDA GPU. We used one NVIDIA L40S per job on EPFL's Kuma cluster: per fold, about 16–20 min for
+Training needs a CUDA GPU. We used one NVIDIA L40S per job on EPFL's Kuma cluster: per fold, about 10–15 min for
 the transformer and 43 min for CASCADE, plus the preprocessing. Run all commands from the repository root.
 
 **Cross-validation**, one run per fold (`k` = 0..3):
