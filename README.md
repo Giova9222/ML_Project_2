@@ -6,7 +6,7 @@ A small transformer reads 16 frames (2.1 s) of ΔF/F around frame *t* and predic
 It is compared with [CASCADE](https://github.com/HelmchenLabSoftware/Cascade) (Rupprecht et al., 2021) under
 identical conditions: both use CASCADE's own preprocessing (7.5 Hz, noise levels 2–7, Gaussian-smoothed
 target, σ = 0.2 s), and CASCADE is retrained from scratch on exactly the same training neurons in every fold.
-A frozen time-series foundation model (MOMENT) with a ridge read-out is a third baseline.
+Two further baselines fit ridge regression on the raw 16-frame windows and on frozen MOMENT embeddings.
 
 ## Results (4-fold cross-validation, 233 GCaMP6/GCaMP8 test neurons)
 
@@ -14,6 +14,7 @@ Correlation per neuron, mean ± std over folds; MSE: median over folds.
 
 | Model | All | GCaMP6 | GCaMP8 | MSE |
 |---|---|---|---|---|
+| Ridge (raw windows) | 0.7634 ± 0.0159 | 0.7507 ± 0.0254 | 0.7754 ± 0.0186 | 0.0975 |
 | CASCADE | 0.8366 ± 0.0062 | 0.8497 ± 0.0149 | 0.8229 ± 0.0227 | 0.0624 |
 | MOMENT (frozen) + ridge | 0.7903 ± 0.0063 | 0.7734 ± 0.0142 | 0.8069 ± 0.0105 | 0.0571 |
 | Transformer | **0.8456 ± 0.0044** | 0.8523 ± 0.0143 | 0.8383 ± 0.0177 | 0.0572 |
@@ -151,6 +152,25 @@ sbatch slurm/moment.sbatch --fold k --split_seed 0
 It needs `momentfm`, installed separately (see `requirements.txt`); the pretrained weights (`AutonLab/MOMENT-1-base`)
 are downloaded from Hugging Face on the first run. Predictions: `results/predictions/moment_linear_base_fold<k>_seed0.npz`.
 
+**Raw-window ridge baseline** (CPU, independent of steps 1 and 2):
+
+```bash
+python models/ridge_raw.py
+```
+
+Uses the four neuron partitions in `results/splits/` and the same CASCADE preprocessing
+as the capped transformer (seed 0, up to 5M windows per noise level). The only inputs
+are 16 raw fluorescence samples, standardized using training statistics per position.
+Ridge minimizes mean squared error plus lambda times the squared weight norm, with
+an unpenalized intercept. Select lambda among powers of ten from 1e-6 through 1 by
+validation correlation per neuron after clipping predictions at zero. Test trials
+are trimmed by 32 frames on each side, as for the transformer.
+
+Each `results/predictions/ridge_raw_fold<k>_seed0.npz` stores predictions, targets,
+neuron IDs, validation scores and coefficients in raw input units. Use `--fold k`
+for a single fold or `--summary` to rebuild `results/summary/ridge_raw.csv` from all
+four files. The CV row reports mean correlations and median MSE across folds.
+
 **3. Tables and figures:**
 
 All tables and figures come from the `analysis/` folder, one function per analysis, from the saved predictions (no GPU).
@@ -172,6 +192,7 @@ It needs `results/predictions/` (including the `lodo_*.npz` runs of `models/wind
 | `common.py` | constants (frame rate, window, trimming, indicators) and helpers shared by the scripts |
 | `models/baseline_model.py` | CASCADE wrapper (train / predict in a subprocess) |
 | `cascade2p/` | CASCADE, copied from the [official repository](https://github.com/HelmchenLabSoftware/Cascade) (license in `cascade2p/LICENSE`) |
+| `models/ridge_raw.py` | ridge regression on raw 16-frame windows, validation and 4-fold scores |
 | `models/moment_frame_probe.py` | frozen MOMENT-1-base embeddings + ridge regression |
 | `analysis/` | every table and figure of the report from the saved predictions, `cross_validation.py` (CV tables, Figures 1-2, noise levels), `spikes.py` (spike counts and their calibration), `held_out.py` (leave one dataset out), `utils.py` (shared helpers), `main.py` (all of them) |
 | `results.ipynb` | all tables and figures of the report in one notebook |

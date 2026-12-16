@@ -1,4 +1,4 @@
-"""4-fold cross-validation analyses comparing CASCADE, MOMENT, and Transformer on identical test frames:
+"""4-fold cross-validation analyses comparing raw-window ridge, CASCADE, MOMENT, and Transformer on identical test frames:
 summary tables, Figure 1 (gain over CASCADE), Figure 2 (example traces), and noise-level breakdown.
 """
 import csv, os
@@ -8,7 +8,7 @@ from matplotlib.lines import Line2D
 from common import BROKEN, EDGE, FS, INDICATOR, load_fold_with_spikes, neuron_scores
 from .utils import COLORS, FIGURES, FOLDS, GRAY, PREDICTIONS, RUN, STYLE, SUMMARY, fmt, path, save_figure, write_csv
 
-MODELS = ["CASCADE", "MOMENT (frozen) + ridge", "Transformer"]
+MODELS = ["Ridge (raw windows)", "CASCADE", "MOMENT (frozen) + ridge", "Transformer"]
 FAMILIES = {"All": None, "GCaMP6": "GCaMP6", "GCaMP8": "GCaMP8"}
 NOISE_RANGES = {"below 2 (cleaner than training)": lambda n: n < 2,
                 "2-7 (training range)": lambda n: (n >= 2) & (n <= 7),
@@ -16,14 +16,17 @@ NOISE_RANGES = {"below 2 (cleaner than training)": lambda n: n < 2,
 
 
 def load_fold(k, run=RUN):
-    """Load frame-level predictions, targets, and metadata for fold 'k' across all three models."""
+    """Load frame-level predictions, targets, and metadata for fold 'k' across all four models."""
     main = np.load(path(PREDICTIONS, f"fold{k}_seed0_{run}.npz"))
-    moment = np.load(path(PREDICTIONS, f"moment_linear_base_fold{k}_seed0.npz"))
-    assert (moment["neuron"] == main["neuron"]).all() and np.allclose(moment["target"], main["target"], atol=1e-5), \
-        f"fold {k}: MOMENT and transformer predictions are not on the same frames"
-    preds = {"CASCADE": main["cascade"], "MOMENT (frozen) + ridge": moment["moment"],
-             "Transformer": main["transformer"]}
-    return main["neuron"], main["dataset"], main["target"], preds, main["trial"], main["noise_level"]
+    neuron, target = main["neuron"], main["target"]
+    preds = {"CASCADE": main["cascade"], "Transformer": main["transformer"]}
+    for model, file, key in [("Ridge (raw windows)", f"ridge_raw_fold{k}_seed0.npz", "ridge"),
+                             ("MOMENT (frozen) + ridge", f"moment_linear_base_fold{k}_seed0.npz", "moment")]:
+        with np.load(path(PREDICTIONS, file)) as data:
+            if not np.array_equal(data["neuron"], neuron) or not np.allclose(data["target"], target, atol=1e-5):
+                raise ValueError(f"fold {k}: {model} and transformer predictions are not on the same frames")
+            preds[model] = data[key]
+    return neuron, main["dataset"], target, preds, main["trial"], main["noise_level"]
 
 
 def in_group(neuron_name, group):
@@ -39,7 +42,7 @@ def mean_over(scores, group):
 
 
 def cv_tables(run=RUN, out=SUMMARY):
-    """Compute and save all 4-fold cross-validation CSV tables for CASCADE, MOMENT, and Transformer.
+    """Compute and save all 4-fold cross-validation CSV tables for raw-window ridge, CASCADE, MOMENT, and Transformer.
     Writes:
       cv_summary.csv         fold mean/std, paired diff vs CASCADE, pooled correlation, and MSE
       cv_by_indicator.csv    per-indicator pooled scores (Table II) and paired diffs (Figure 1)
