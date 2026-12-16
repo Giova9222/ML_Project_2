@@ -7,11 +7,13 @@ import argparse
 import csv
 import json
 import os
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import numpy as np
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # Ensure the repo root is on sys.path
 import window_transformer as wt
 from common import EDGE, WIN, INDICATOR, neuron_scores
 

@@ -124,7 +124,11 @@ def make_split(split_dir, seed, fold=None, lodo=None):
             for name in files:
                 link = f"{split_dir}/{part}/{ds}/{name}"
                 if not os.path.exists(link):
-                    os.symlink(os.path.abspath(f"data/raw/{ds}/{name}"), link)
+                    src = os.path.abspath(f"data/raw/{ds}/{name}")
+                    if os.name == "nt":                 # symlinks need admin rights on Windows: use a hard link
+                        os.link(src, link)
+                    else:
+                        os.symlink(src, link)
     with open(path, "w") as f:
         json.dump(split, f, indent=1)
     return split

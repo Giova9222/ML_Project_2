@@ -1,10 +1,16 @@
-"""Appendix: train one fold with a constant noise token, or compare all four folds.
+"""Noise-token ablation: train WindowTransformer with a constant noise level or compare all four folds.
+Saves per-fold weights and predictions under 'results/noise_ablation/' and writes
+'results/noise_ablation/summary.csv' comparing paired per-neuron correlations against the full model.
+
+Usage:
     python models/noise_ablation.py --fold 0
     python models/noise_ablation.py --summary
 """
 import argparse
 import csv
 import json
+import os
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -12,6 +18,7 @@ from unittest.mock import patch
 import numpy as np
 import torch
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # Ensure the repo root is on sys.path
 import window_transformer as wt
 from common import BROKEN, EDGE, WIN, INDICATOR, neuron_scores
 
@@ -20,18 +27,23 @@ LEVEL = 4.5     # midpoint of levels 2-7
 
 
 class ConstantNoise(wt.WindowTransformer):
-    """Keep all 17 tokens but give every window the same noise level."""
+    """WindowTransformer variant that replaces every input noise level with 'LEVEL'."""
     def forward(self, window, noise):
         return super().forward(window, torch.full_like(noise, LEVEL))
 
 
 def config(k):
+    """Return the training configuration for fold 'k', matching the main 4-fold CV run."""
     return SimpleNamespace(fold=k, split_seed=0, seed=0, members=5, window=WIN,
                            max_windows=5_000_000, d=64, layers=3, epochs=3)
 
 
 def train(k):
-    """Repeat the capped CV run, including augmentation and validation every 900 steps."""
+    """Train the constant-noise ensemble on fold 'k' and save trimmed test predictions.
+    Reuses the main CV split, data augmentation, and validation schedule, patching
+    'WindowTransformer' with 'ConstantNoise'.
+    """
+    # Verify CUDA availability and set deterministic seeds
     if not torch.cuda.is_available():
         raise RuntimeError("Training needs CUDA")
     args = config(k)
@@ -42,6 +54,7 @@ def train(k):
     torch.backends.cudnn.benchmark = False
     torch.set_float32_matmul_precision("high")
 
+    # Recreate the CV split, verify it matches the reported run, and load train and validation data
     split = wt.make_split(names.split, args.split_seed, k)
     if split != json.loads(Path(f"results/splits/fold{k}_seed0.json").read_text()):
         raise ValueError(f"fold {k}: split differs from the reported run")
@@ -50,7 +63,7 @@ def train(k):
     X, Y, noise, _ = wt.load_training_set(names.cache, folders, int(wt.CASCADE_SAMPLES / len(folders)),
                                            args.max_windows, WIN)
 
-    # Use the original training loop and save the ablation members separately
+    # Train ablation members using the original training loop and save weights separately
     weights = OUT / "weights"
     weights.mkdir(parents=True, exist_ok=True)
     names.model_path = str(weights / f"fold{k}.pt")
@@ -61,6 +74,7 @@ def train(k):
     if not alive:
         raise RuntimeError("No valid members")
 
+    # Run ensemble inference on test recordings, trim edges, and save predictions
     test = wt.load_recordings([f"{names.split}/test/{ds}" for ds in split["test"]], EDGE, WIN)
     preds, targets, neurons = [], [], []
     for name, _, trace, target, _ in test:
@@ -75,7 +89,11 @@ def train(k):
 
 
 def summary():
-    """Compare paired neuron correlations on the same frames, fold by fold."""
+    """Compare paired per-neuron correlations between constant-noise and original models across folds.
+    Evaluates overall, indicator-family, and noise-range subsets on identical test frames and
+    writes 'results/noise_ablation/summary.csv'.
+    """
+    # Load aligned predictions per fold and accumulate paired neuron correlations by group
     from analysis.cross_validation import NOISE_RANGES
     groups = ["All", "GCaMP6", "GCaMP8", "Above 7", *NOISE_RANGES]
     scores = {g: [] for g in groups}
@@ -101,6 +119,7 @@ def summary():
                     raise ValueError(f"fold {k}: no paired scores for {g}")
                 scores[g].append([np.mean([a[i] for i in ids]), np.mean([b[i] for i in ids]), len(ids)])
 
+    # Aggregate fold means, gains, and SDs, then write and print summary.csv
     with (OUT / "summary.csv").open("w", newline="") as f:
         writer = csv.writer(f)
         writer.writerow(["group", "neurons", "constant", "original", "gain", "gain_sd",
