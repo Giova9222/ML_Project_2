@@ -208,6 +208,7 @@ def report(test, models):
 
 
 def main():
+    
     # Setup paths, seeds, and pretrained model
     args = parse_args()
     split = f"work/fold{args.fold}_seed{args.split_seed}" if args.fold is not None else f"work/split_seed{args.split_seed}"
@@ -218,6 +219,7 @@ def main():
     np.random.seed(0)                       # CASCADE's artificial noise
     torch.manual_seed(0)
     moment = load_moment(args.size)
+
     # Extract frozen MOMENT embeddings for train, val, and test
     train = build(moment, load_train_cascade(split, args.copies, rng), rng, args.frames_per_trace)
     print(f"train frames {len(train.rate)}", flush=True)
@@ -225,9 +227,11 @@ def main():
     test = build(moment, load_part(split, "test"))
     print(f"val frames {len(val.rate)}, test frames {len(test.rate)} ({(test.counts > 0).mean():.1%} with a spike)",
           flush=True)
+    
     # Fit ridge regression and predict on test
     ridge, w = fit_ridge(train, val)
     prediction = ridge.predict(test.emb, w)
+
     # Evaluate and compare with transformer/CASCADE predictions if available
     models = {f"MOMENT-{args.size} + linear": prediction}       
     pred_file = f"results/predictions/{tag}.npz"
@@ -242,6 +246,7 @@ def main():
     else:
         print(f"{pred_file} not found: comparison skipped", flush=True)
     report(test, models)
+
     # Save MOMENT test predictions
     os.makedirs("results/predictions", exist_ok=True)
     np.savez_compressed(f"results/predictions/moment_linear_{args.size}_{name}.npz",

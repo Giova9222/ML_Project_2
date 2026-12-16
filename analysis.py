@@ -385,34 +385,29 @@ def _auc(rs, model):
     return mannwhitneyu(one, zero).statistic / (len(one) * len(zero))
 
 
-def _auc_ci(rs, model, n_boot=500, seed=0):
-    """95% CI of the AUC, resampling neurons (windows of the same neuron are not independent)."""
+def _bootstrap_ci(rs, stat, n_boot=500, seed=0):
+    """95% CI of stat(windows), resampling neurons (windows of the same neuron are not independent)."""
     rng = np.random.default_rng(seed)
     by = _by_neuron(rs)
     neurons = list(by)
     vals = []
     for _ in range(n_boot):
         pick = rng.choice(len(neurons), len(neurons))
-        vals.append(_auc([r for i in pick for r in by[neurons[i]]], model))
+        vals.append(stat([r for i in pick for r in by[neurons[i]]]))
     vals = np.array(vals)
     vals = vals[np.isfinite(vals)]
     return (np.quantile(vals, 0.025), np.quantile(vals, 0.975)) if len(vals) else (np.nan, np.nan)
 
 
-def _auc_diff_ci(rs, n_boot=500, seed=0):
+def _auc_ci(rs, model):
+    """95% CI of the AUC, resampling neurons (windows of the same neuron are not independent)."""
+    return _bootstrap_ci(rs, lambda sample: _auc(sample, model))
+
+
+def _auc_diff_ci(rs):
     """Transformer - CASCADE AUC with a 95% CI, both models on the same resampled neurons (paired)."""
-    rng = np.random.default_rng(seed)
-    by = _by_neuron(rs)
-    neurons = list(by)
-    vals = []
-    for _ in range(n_boot):
-        pick = rng.choice(len(neurons), len(neurons))
-        sample = [r for i in pick for r in by[neurons[i]]]
-        vals.append(_auc(sample, "transformer") - _auc(sample, "cascade"))
-    vals = np.array(vals)
-    vals = vals[np.isfinite(vals)]
-    d = _auc(rs, "transformer") - _auc(rs, "cascade")
-    return (d,) + ((np.quantile(vals, 0.025), np.quantile(vals, 0.975)) if len(vals) else (np.nan, np.nan))
+    diff = lambda sample: _auc(sample, "transformer") - _auc(sample, "cascade")
+    return (diff(rs),) + _bootstrap_ci(rs, diff)
 
 
 def spike_windows(run=RUN, win=1.0, guard=0.4, max_count=3, noise="all"):
@@ -596,11 +591,6 @@ def lodo(run=RUN, out=f"{SUMMARY}/lodo_by_dataset.csv", fig_out=f"{FIGURES}/lodo
     difference, neurons where the transformer is better, Wilcoxon p; broken trials excluded. Figure: paired
     difference per held-out dataset (one dot per neuron, bar = mean)."""
     files = sorted(glob.glob(path(PREDICTIONS, f"lodo_*_seed0_{run}.npz")))
-    if not files:
-        print(f"lodo skipped: no results/predictions/lodo_*_seed0_{run}.npz (run models/window_transformer.py --lodo "
-              f"DSxx first); {out} and {fig_out} are kept as they are")
-        return None
-
     rows, per_neuron = [], {}
     for file in files:
         ds = re.search(r"lodo_(DS\d+)", file).group(1)

@@ -57,8 +57,6 @@ def parse_args():
     parser.add_argument("--window", type=int, default=16, help="frames per window")
     parser.add_argument("--max_windows", type=int, default=0,
                         help="max training windows kept per noise level, randomly subsampled (0 = keep all)")
-    parser.add_argument("--use_members", type=int, default=None,
-                        help="with --no_train: average only the first K saved members")
     parser.add_argument("--no_train", action="store_true", help="load the saved model instead of training")
     args = parser.parse_args()
     if args.lodo is not None and args.fold is not None:
@@ -174,12 +172,7 @@ def load_training_set(cache, folders, per_dataset, max_windows, win):
         return data["X"], data["Y"], data["noise"], data["ds"]
     X, Y, noise, ds = cascade_training_set(folders, per_dataset, max_windows, win)
     os.makedirs(os.path.dirname(cache), exist_ok=True)
-    try:
-        np.savez(cache, X=X, Y=Y, noise=noise, ds=ds)
-    except OSError as e:                        # the cache is optional
-        print(f'  cache not saved ({e})', flush=True)
-        if os.path.exists(cache):
-            os.remove(cache)
+    np.savez(cache, X=X, Y=Y, noise=noise, ds=ds)
     return X, Y, noise, ds
 
 
@@ -192,7 +185,7 @@ def train_cascade(names, train_datasets, seed):
         return
     cfg = dict(baseline_model.OGB_ZF_7P5HZ, model_name=names.cascade_model, training_datasets=train_datasets)
     print("training CASCADE on", f"{names.split}/train", flush=True)
-    baseline_model.train(cfg, f"{names.split}/train", model_folder=CASCADE_FOLDER, overwrite=False, seed=seed)
+    baseline_model.train(cfg, f"{names.split}/train", model_folder=CASCADE_FOLDER, seed=seed)
 
 
 # Model 
@@ -312,9 +305,9 @@ def train_members(args, names, X, Y, noise, val, edge):
 
 
 def load_members(args, names):
-    """Load saved bagged models (up to '--use_members'), returning None for any missing file."""
+    """Load saved bagged models, returning None for any missing file."""
     models = []
-    for k in range(args.use_members or args.members):
+    for k in range(args.members):
         path = names.model_path.replace(".pt", f"_m{k}.pt")
         if not os.path.exists(path):
             models.append(None)
@@ -386,6 +379,7 @@ def report(label, idx, names, targets, predictions):
 # Run 
 
 def main():
+    
     # Parse arguments and configure deterministic execution
     args = parse_args()
     names = run_names(args)
@@ -396,11 +390,13 @@ def main():
     torch.backends.cudnn.benchmark = False
     torch.set_float32_matmul_precision("high")
     print(f"run {names.tag} | val {list(VAL_FRAC)} | test {list(TEST_FRAC)}", flush=True)
+    
     # Create or load the train/val/test neuron split
     split = make_split(names.split, args.split_seed, args.fold, args.lodo)
     train_datasets = [ds for ds in ALL if ds in split["train"]]       # all 25, or 24 with --lodo
     for part in ("train", "val", "test"):
         print(part, {ds[:4]: len(f) for ds, f in split[part].items()}, flush=True)
+   
     # Train or load the bagged transformer models
     os.makedirs(TRANSFORMER_FOLDER, exist_ok=True)
     val_recs = load_recordings([f"{names.split}/val/{ds}" for ds in split["val"]], edge, win)
@@ -409,11 +405,11 @@ def main():
     else:
         X, Y, noise, _ = load_training_set(names.cache, [f"{names.split}/train/{ds}" for ds in train_datasets],
                                            int(CASCADE_SAMPLES / len(train_datasets)), args.max_windows, win)
-        print(X.shape, Y.shape, noise.shape, flush=True)
         models = train_members(args, names, X, Y, noise, val_recs, edge)
         del X, Y, noise                         # free RAM before CASCADE trains
         torch.cuda.empty_cache()                # release GPU memory for TensorFlow
     print(f"{sum(m is not None for m in models)}/{len(models)} members alive", flush=True)
+    
     # Run transformer predictions on the test set and average across alive members
     test_names, dss, dffs, targets, _ = zip(*load_recordings([f"{names.split}/test/{ds}" for ds in split["test"]],
                                                              edge, win))
@@ -424,16 +420,19 @@ def main():
     for k, mp in enumerate(member_preds):
         if mp is not None:
             print(f"member {k}: correlation per neuron", per_neuron_correlation(test_names, mp, targets), flush=True)
+    
     # Train (or reuse) CASCADE on the same split and predict on the test set
     train_cascade(names, train_datasets, args.seed)
     c_out = baseline_model.predict_many(names.cascade_model, [np.atleast_2d(d) for d in dffs], CASCADE_FOLDER)
     cascade = [trim(np.nan_to_num(np.asarray(o[0], dtype=float)), edge) for o in c_out]
+    
     # Report per-dataset and overall test metrics
     print("run", names.tag)
     predictions = {"transformer (average)": transformer, "CASCADE": cascade}
     for ds in sorted(set(dss)):
         report(ds, [i for i, d in enumerate(dss) if d == ds], test_names, targets, predictions)
     report("all test neurons", list(range(len(dss))), test_names, targets, predictions)
+    
     # Save frame-level test predictions for downstream analysis (analysis.py)
     os.makedirs("results/predictions", exist_ok=True)
     trial = np.concatenate([np.full(len(t), i) for i, t in enumerate(targets)])
