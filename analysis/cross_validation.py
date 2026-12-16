@@ -1,4 +1,4 @@
-"""4-fold cross-validation analyses comparing raw-window ridge, CASCADE, MOMENT, and Transformer on identical test frames:
+"""4-fold cross-validation analyses comparing raw-window ridge, CASCADE, and Transformer on identical test frames:
 summary tables, Figure 1 (gain over CASCADE), Figure 2 (example traces), and noise-level breakdown.
 """
 import csv, os
@@ -8,20 +8,22 @@ from matplotlib.lines import Line2D
 from common import BROKEN, EDGE, FS, INDICATOR, load_fold_with_spikes, neuron_scores
 from .utils import COLORS, FIGURES, FOLDS, GRAY, PREDICTIONS, RUN, STYLE, SUMMARY, fmt, path, save_figure, write_csv
 
-MODELS = ["Ridge (raw windows)", "CASCADE", "MOMENT (frozen) + ridge", "Transformer"]
+MODELS = ["Ridge (raw windows)", "CASCADE", "Transformer"]
+NOISE_MODELS = ["CASCADE", "Transformer"]     # the noise-range table compares the transformer with CASCADE only
 FAMILIES = {"All": None, "GCaMP6": "GCaMP6", "GCaMP8": "GCaMP8"}
+AUGMENTED_MAX = 11.33   # highest noise token after augmentation: sqrt((7 * 1.6)^2 + (34.8 * 0.05)^2)
 NOISE_RANGES = {"below 2 (cleaner than training)": lambda n: n < 2,
                 "2-7 (training range)": lambda n: (n >= 2) & (n <= 7),
-                "above 7 (noisier than training)": lambda n: (n > 7) & (n <= BROKEN)}
+                "7-11.3 (above training, inside augmentation)": lambda n: (n > 7) & (n <= AUGMENTED_MAX),
+                "above 11.3 (beyond augmentation)": lambda n: (n > AUGMENTED_MAX) & (n <= BROKEN)}
 
 
 def load_fold(k, run=RUN):
-    """Load frame-level predictions, targets, and metadata for fold 'k' across all four models."""
+    """Load frame-level predictions, targets, and metadata for fold 'k' across all three models."""
     main = np.load(path(PREDICTIONS, f"fold{k}_seed0_{run}.npz"))
     neuron, target = main["neuron"], main["target"]
     preds = {"CASCADE": main["cascade"], "Transformer": main["transformer"]}
-    for model, file, key in [("Ridge (raw windows)", f"ridge_raw_fold{k}_seed0.npz", "ridge"),
-                             ("MOMENT (frozen) + ridge", f"moment_linear_base_fold{k}_seed0.npz", "moment")]:
+    for model, file, key in [("Ridge (raw windows)", f"ridge_raw_fold{k}_seed0.npz", "ridge")]:
         with np.load(path(PREDICTIONS, file)) as data:
             if not np.array_equal(data["neuron"], neuron) or not np.allclose(data["target"], target, atol=1e-5):
                 raise ValueError(f"fold {k}: {model} and transformer predictions are not on the same frames")
@@ -42,13 +44,13 @@ def mean_over(scores, group):
 
 
 def cv_tables(run=RUN, out=SUMMARY):
-    """Compute and save all 4-fold cross-validation CSV tables for raw-window ridge, CASCADE, MOMENT, and Transformer.
+    """Compute and save all 4-fold cross-validation CSV tables for raw-window ridge, CASCADE, and Transformer.
     Writes:
       cv_summary.csv         fold mean/std, paired diff vs CASCADE, pooled correlation, and MSE
       cv_by_indicator.csv    per-indicator pooled scores (Table II) and paired diffs (Figure 1)
       scores_by_family.csv   per-fold scores for All, GCaMP6, and GCaMP8
       scores_by_dataset.csv  per-fold scores and MSE for each dataset
-      cv_by_noise.csv        scores split by trial noise range (below, inside, above 2-7)
+      cv_by_noise.csv        scores split by trial noise range (below 2, 2-7, 7-11.3, above 11.3)
     """
     # Collect per-fold neuron correlations, MSE, noise-range scores, and per-fold table rows
     corr = {}          # per-neuron correlations by fold and model
@@ -60,7 +62,7 @@ def cv_tables(run=RUN, out=SUMMARY):
         for name, rule in NOISE_RANGES.items():
             frames = rule(noise)
             noise_trials[k, name] = len(np.unique(trial[frames]))
-            for model in MODELS:     # per neuron, over its trials in this noise range only
+            for model in NOISE_MODELS:     # per neuron, over its trials in this noise range only
                 noise_corr[k, model, name] = neuron_scores(neuron, target, preds[model], frames)
         for model in MODELS:
             p = preds[model]
@@ -108,7 +110,7 @@ def cv_tables(run=RUN, out=SUMMARY):
 
     # Aggregate metrics by trial noise range
     by_noise = []
-    for model in MODELS:
+    for model in NOISE_MODELS:
         for name in NOISE_RANGES:
             per_fold = np.array([mean_over(noise_corr[k, model, name], None)[0] for k in FOLDS])
             ref = np.array([mean_over(noise_corr[k, "CASCADE", name], None)[0] for k in FOLDS])

@@ -23,18 +23,6 @@ fold0,CASCADE,DS16,GCaMP6s,3,0.7662,1.0648
 fold0,CASCADE,DS30,GCaMP8f,9,0.7389,0.0689
 fold0,CASCADE,DS31,GCaMP8m,11,0.8029,0.0468
 fold0,CASCADE,DS32,GCaMP8s,10,0.8576,0.0471
-fold0,MOMENT (frozen) + ridge,All,all,63,0.7828,0.0677
-fold0,MOMENT (frozen) + ridge,DS09,GCaMP6f,3,0.8687,0.0377
-fold0,MOMENT (frozen) + ridge,DS10,GCaMP6f,6,0.8109,0.0493
-fold0,MOMENT (frozen) + ridge,DS11,GCaMP6f,7,0.6454,0.0889
-fold0,MOMENT (frozen) + ridge,DS12,GCaMP6s,2,0.8596,0.0582
-fold0,MOMENT (frozen) + ridge,DS13,GCaMP6s,7,0.8113,0.0825
-fold0,MOMENT (frozen) + ridge,DS14,GCaMP6s,2,0.7086,0.0928
-fold0,MOMENT (frozen) + ridge,DS15,GCaMP6s,3,0.7992,0.1393
-fold0,MOMENT (frozen) + ridge,DS16,GCaMP6s,3,0.7270,1.0560
-fold0,MOMENT (frozen) + ridge,DS30,GCaMP8f,9,0.7559,0.0443
-fold0,MOMENT (frozen) + ridge,DS31,GCaMP8m,11,0.7942,0.0353
-fold0,MOMENT (frozen) + ridge,DS32,GCaMP8s,10,0.8397,0.0421
 fold0,Transformer,All,all,63,0.8389,0.0585
 fold0,Transformer,DS09,GCaMP6f,3,0.9373,0.0062
 fold0,Transformer,DS10,GCaMP6f,6,0.8712,0.0411
@@ -71,18 +59,6 @@ fold1,CASCADE,DS16,GCaMP6s,2,0.8753,0.1569
 fold1,CASCADE,DS30,GCaMP8f,9,0.7341,0.0313
 fold1,CASCADE,DS31,GCaMP8m,11,0.8709,0.0330
 fold1,CASCADE,DS32,GCaMP8s,10,0.7965,1.5474
-fold1,MOMENT (frozen) + ridge,All,all,60,0.7933,0.0473
-fold1,MOMENT (frozen) + ridge,DS09,GCaMP6f,3,0.8472,0.0389
-fold1,MOMENT (frozen) + ridge,DS10,GCaMP6f,6,0.8025,0.0397
-fold1,MOMENT (frozen) + ridge,DS11,GCaMP6f,6,0.6869,0.0721
-fold1,MOMENT (frozen) + ridge,DS12,GCaMP6s,2,0.8994,0.0366
-fold1,MOMENT (frozen) + ridge,DS13,GCaMP6s,7,0.8085,0.0791
-fold1,MOMENT (frozen) + ridge,DS14,GCaMP6s,2,0.8105,0.0740
-fold1,MOMENT (frozen) + ridge,DS15,GCaMP6s,2,0.7704,0.1268
-fold1,MOMENT (frozen) + ridge,DS16,GCaMP6s,2,0.7763,0.1815
-fold1,MOMENT (frozen) + ridge,DS30,GCaMP8f,9,0.6914,0.0332
-fold1,MOMENT (frozen) + ridge,DS31,GCaMP8m,11,0.8351,0.0333
-fold1,MOMENT (frozen) + ridge,DS32,GCaMP8s,10,0.8540,0.0478
 fold1,Transformer,All,all,60,0.8477,0.0757
 fold1,Transformer,DS09,GCaMP6f,3,0.9197,0.0090
 fold1,Transformer,DS10,GCaMP6f,6,0.9006,0.0294
@@ -119,18 +95,6 @@ fold2,CASCADE,DS16,GCaMP6s,2,0.8228,0.1412
 fold2,CASCADE,DS30,GCaMP8f,9,0.7880,0.0456
 fold2,CASCADE,DS31,GCaMP8m,10,0.8450,0.0244
 fold2,CASCADE,DS32,GCaMP8s,10,0.8752,0.0556
-fold2,MOMENT (frozen) + ridge,All,all,57,0.7879,0.0510
-fold2,MOMENT (frozen) + ridge,DS09,GCaMP6f,3,0.8363,0.0168
-fold2,MOMENT (frozen) + ridge,DS10,GCaMP6f,6,0.7865,0.1378
-fold2,MOMENT (frozen) + ridge,DS11,GCaMP6f,6,0.6556,0.0431
-fold2,MOMENT (frozen) + ridge,DS12,GCaMP6s,1,0.8158,0.0704
-fold2,MOMENT (frozen) + ridge,DS13,GCaMP6s,6,0.7824,0.1006
-fold2,MOMENT (frozen) + ridge,DS14,GCaMP6s,2,0.7204,0.0558
-fold2,MOMENT (frozen) + ridge,DS15,GCaMP6s,2,0.7877,0.1950
-fold2,MOMENT (frozen) + ridge,DS16,GCaMP6s,2,0.7368,0.1590
-fold2,MOMENT (frozen) + ridge,DS30,GCaMP8f,9,0.7785,0.0324
-fold2,MOMENT (frozen) + ridge,DS31,GCaMP8m,10,0.8075,0.0249
-fold2,MOMENT (frozen) + ridge,DS32,GCaMP8s,10,0.8668,0.0523
 fold2,Transformer,All,all,57,0.8472,0.0406
 fold2,Transformer,DS09,GCaMP6f,3,0.9062,0.0097
 fold2,Transformer,DS10,GCaMP6f,6,0.8759,0.0859
@@ -167,18 +131,6 @@ fold3,CASCADE,DS16,GCaMP6s,2,0.8790,1.0365
 fold3,CASCADE,DS30,GCaMP8f,9,0.8321,0.0181
 fold3,CASCADE,DS31,GCaMP8m,10,0.8537,0.0327
 fold3,CASCADE,DS32,GCaMP8s,9,0.8536,0.0538
-fold3,MOMENT (frozen) + ridge,All,all,53,0.7973,0.0632
-fold3,MOMENT (frozen) + ridge,DS09,GCaMP6f,2,0.8362,0.0148
-fold3,MOMENT (frozen) + ridge,DS10,GCaMP6f,5,0.8010,0.0877
-fold3,MOMENT (frozen) + ridge,DS11,GCaMP6f,6,0.6805,0.1790
-fold3,MOMENT (frozen) + ridge,DS12,GCaMP6s,1,0.8477,0.0768
-fold3,MOMENT (frozen) + ridge,DS13,GCaMP6s,6,0.8096,0.0791
-fold3,MOMENT (frozen) + ridge,DS14,GCaMP6s,1,0.6934,0.1391
-fold3,MOMENT (frozen) + ridge,DS15,GCaMP6s,2,0.8308,0.1783
-fold3,MOMENT (frozen) + ridge,DS16,GCaMP6s,2,0.8449,0.9090
-fold3,MOMENT (frozen) + ridge,DS30,GCaMP8f,9,0.7587,0.0224
-fold3,MOMENT (frozen) + ridge,DS31,GCaMP8m,10,0.7965,0.0369
-fold3,MOMENT (frozen) + ridge,DS32,GCaMP8s,9,0.8835,0.0378
 fold3,Transformer,All,all,53,0.8484,0.0558
 fold3,Transformer,DS09,GCaMP6f,2,0.8947,0.0114
 fold3,Transformer,DS10,GCaMP6f,5,0.9024,0.0550

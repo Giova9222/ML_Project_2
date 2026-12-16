@@ -13,7 +13,7 @@ from common import EDGE, WIN, INDICATOR, neuron_scores
 
 RESULTS = Path("results")
 FOLDS = range(4)
-LAMBDAS = np.logspace(-6, 0, 7)  # MSE + lambda * squared norm, as in the MOMENT probe
+LAMBDAS = np.logspace(-6, 0, 7)  # penalty grid: MSE + lambda * squared norm of the weights
 
 
 def fit_path(X, y):

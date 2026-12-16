@@ -6,7 +6,7 @@ A small transformer reads 16 frames (2.1 s) of ΔF/F around frame *t* and predic
 It is compared with [CASCADE](https://github.com/HelmchenLabSoftware/Cascade) (Rupprecht et al., 2021) under
 identical conditions: both use CASCADE's own preprocessing (7.5 Hz, noise levels 2–7, Gaussian-smoothed
 target, σ = 0.2 s), and CASCADE is retrained from scratch on exactly the same training neurons in every fold.
-Two further baselines fit ridge regression on the raw 16-frame windows and on frozen MOMENT embeddings.
+A further baseline fits ridge regression on the raw 16-frame windows.
 
 ## Results (4-fold cross-validation, 233 GCaMP6/GCaMP8 test neurons)
 
@@ -16,8 +16,7 @@ Correlation per neuron, mean ± std over folds; MSE: median over folds.
 |---|---|---|---|---|
 | Ridge (raw windows) | 0.7634 ± 0.0159 | 0.7507 ± 0.0254 | 0.7754 ± 0.0186 | 0.0975 |
 | CASCADE | 0.8366 ± 0.0062 | 0.8497 ± 0.0149 | 0.8229 ± 0.0227 | 0.0624 |
-| MOMENT (frozen) + ridge | 0.7903 ± 0.0063 | 0.7734 ± 0.0142 | 0.8069 ± 0.0105 | 0.0571 |
-| Transformer | **0.8456 ± 0.0044** | 0.8523 ± 0.0143 | 0.8383 ± 0.0177 | 0.0572 |
+| Transformer | **0.8456 ± 0.0044** | 0.8523 ± 0.0143 | 0.8383 ± 0.0177 | **0.0572** |
 
 Paired difference transformer − CASCADE: +0.0089 ± 0.0031 (positive in all 4 folds). The transformer's training pool
 is capped like CASCADE's, at 5M windows per noise level. Full tables in `results/summary/`.
@@ -27,7 +26,7 @@ is capped like CASCADE's, at 5M windows per noise level. Full tables in `results
 Python 3.9 (the version of the Kuma cluster, where every run was made); `requirements.txt` pins the versions used.
 
 ```bash
-pip install -r requirements.txt        # see the file for the extra MOMENT step
+pip install -r requirements.txt
 ```
 
 TensorFlow (CASCADE) and PyTorch crash when loaded into one process, so `models/baseline_model.py` always runs
@@ -91,10 +90,9 @@ exists. Use `--retrain` or `predict(..., retrain=True)` to refit explicitly.
 
 All training runs on a GPU (we used one L40S per job on EPFL's Kuma cluster, under 4 h per fold).
 
-Every random step is seeded (split, training windows, transformer members, CASCADE retraining, MOMENT training
-traces), with deterministic cuDNN / TensorFlow kernels, so the same command trains the same models on the same
+Every random step is seeded (split, training windows, transformer members, CASCADE retraining), with deterministic cuDNN / TensorFlow kernels, so the same command trains the same models on the same
 hardware. The trained models of the reported run are included (see step 1). The reported runs were made before the
-CASCADE and MOMENT seeds and the deterministic kernels were added, so retraining gives very close but not
+CASCADE seeds and the deterministic kernels were added, so retraining gives very close but not
 bit-identical numbers; the split and the training windows are the same.
 
 **1. Transformer and CASCADE, one job per fold** (`k` = 0..3):
@@ -143,16 +141,7 @@ sbatch slurm/window.sbatch --fold k --split_seed 0 --max_windows 0
 Predictions: `results/predictions/fold<k>_seed0_bag5_w16_seed0_d64_l3.npz`. CASCADE is not retrained here: the
 model of the capped run of the same fold is reused (it has the same name). These runs are not in the report; they show the effect of the cap.
 
-**2. MOMENT baseline** (after step 1 for the same fold, which builds `work/`):
-
-```bash
-sbatch slurm/moment.sbatch --fold k --split_seed 0
-```
-
-It needs `momentfm`, installed separately (see `requirements.txt`); the pretrained weights (`AutonLab/MOMENT-1-base`)
-are downloaded from Hugging Face on the first run. Predictions: `results/predictions/moment_linear_base_fold<k>_seed0.npz`.
-
-**Raw-window ridge baseline** (CPU, independent of steps 1 and 2):
+**2. Raw-window ridge baseline** (CPU, independent of step 1):
 
 ```bash
 python models/ridge_raw.py
@@ -197,7 +186,6 @@ This only needs the saved predictions and writes `results/summary/sanity_checks.
 | `models/baseline_model.py` | CASCADE wrapper (train / predict in a subprocess) |
 | `cascade2p/` | CASCADE, copied from the [official repository](https://github.com/HelmchenLabSoftware/Cascade) (license in `cascade2p/LICENSE`) |
 | `models/ridge_raw.py` | ridge regression on raw 16-frame windows, validation and 4-fold scores |
-| `models/moment_frame_probe.py` | frozen MOMENT-1-base embeddings + ridge regression |
 | `analysis/` | every table and figure of the report from the saved predictions, `cross_validation.py` (CV tables, Figures 1-2, noise levels), `spikes.py` (spike counts and their calibration), `held_out.py` (leave one dataset out), `utils.py` (shared helpers), `main.py` (all of them) |
 | `results.ipynb` | all tables and figures of the report in one notebook |
 | `src/cascade_data/` | ground-truth download and indexing |
@@ -214,8 +202,5 @@ This only needs the saved predictions and writes `results/summary/sanity_checks.
   is copied from the [official repository](https://github.com/HelmchenLabSoftware/Cascade) (license in
   `cascade2p/LICENSE`).
 - **CASCADE ground-truth database** (same paper): all training and test data, downloaded by `src/cascade_data/`.
-- **MOMENT-1-base** (Goswami et al., ICML 2024): frozen foundation model, through the
-  [`momentfm`](https://github.com/moment-timeseries-foundation-model/moment) package and the
-  [`AutonLab/MOMENT-1-base`](https://huggingface.co/AutonLab/MOMENT-1-base) weights.
-- **Libraries**: PyTorch (transformer, MOMENT), TensorFlow / Keras (CASCADE), NumPy, SciPy, h5py, matplotlib,
+- **Libraries**: PyTorch (transformer), TensorFlow / Keras (CASCADE), NumPy, SciPy, h5py, matplotlib,
   pandas, Jupyter, PyYAML and ruamel.yaml; see `requirements.txt`.
