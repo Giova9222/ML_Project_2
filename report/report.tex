@@ -294,7 +294,9 @@ for future work. (ii)~The test recordings contain almost no spike-free trials, s
 only in silent windows between spikes. (iii)~Correlation ignores amplitude, which MSE only partly captures.
 (iv)~Following CASCADE, all traces are resampled to 7.5\,Hz, so finer timing available in faster recordings is
 discarded. (v)~All recordings above the nominal noise range are GCaMP8, so noise and indicator are partly
-confounded; noisy GCaMP6 recordings would be needed to confirm the trend.
+confounded. The noise-token ablation (Appendix~A) compares models on the same neurons, and there the
+token helps most above level 7 ($+0.029$), which points to the noise level; noisy GCaMP6 recordings
+would still be needed to confirm it.
 
 \section{Conclusion}
 A compact window transformer trained on CASCADE's data and preprocessing has a small but systematic gain compared to CASCADE on GCaMP6/8 neurons, with the gain concentrated on the fast GCaMP8 indicators, a lower error in every fold, and a
@@ -326,5 +328,83 @@ itself is the limited ground truth, with few neurons per indicator recorded in s
 
 \bibliographystyle{IEEEtran}
 \bibliography{literature}
+
+\appendix
+
+\section*{Appendix A: Noise-token ablation}
+To measure the role of the noise token, we retrained the transformer in all four folds with the same
+splits, data, augmentation and early stopping, but with the token fixed at level 4.5 (the middle of the
+training range) for every window. Table~\ref{tab:ablation} compares it with the full model on the same
+test neurons.
+
+\begin{table}[H]
+  \centering
+  \caption{Noise-token ablation, 4-fold cross-validation. Correlation per neuron, mean over folds;
+           gain: paired difference, mean $\pm$ std over folds.}
+  \label{tab:ablation}
+  \small
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{lcccc}
+    \toprule
+    Test neurons & $n$ & Constant token & Noise token & Gain \\
+    \midrule
+    All              & 233 & 0.834 & \textbf{0.846} & $+0.012 \pm 0.005$ \\
+    GCaMP6           & 116 & 0.838 & \textbf{0.852} & $+0.014 \pm 0.006$ \\
+    GCaMP8           & 117 & 0.830 & \textbf{0.838} & $+0.009 \pm 0.003$ \\
+    \midrule
+    noise below 2    & 52  & 0.856 & \textbf{0.874} & $+0.018 \pm 0.007$ \\
+    noise 2--7       & 172 & 0.840 & \textbf{0.847} & $+0.007 \pm 0.004$ \\
+    noise 7--11.3    & 30  & 0.804 & \textbf{0.832} & $+0.029 \pm 0.010$ \\
+    noise above 11.3 & 7   & 0.682 & \textbf{0.716} & $+0.035 \pm 0.023$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The noise token improves correlation in every fold, most on recordings outside the training range
+(below 2 and above 7). Without it, the transformer is slightly below CASCADE (0.834 vs 0.837), so its
+gain over CASCADE comes from conditioning on the noise level.
+
+\section*{Appendix B: Sanity checks}
+\begin{itemize}\setlength{\itemsep}{3pt}
+    \item \textbf{DS09 used during development.} During development, DS04 and DS09 were the test sets used
+        to choose the architecture (Section~\ref{sec:methods}). DS04 is not among the final test datasets,
+        but DS09 is: its 11 neurons are part of the 233 test neurons in cross-validation and
+        leave-one-dataset-out, so the design choices could favour the transformer on them. Without these
+        11 neurons the gain over CASCADE barely changes: $+0.0086$ instead of $+0.0089$ in
+        cross-validation, and $+0.0133$ instead of $+0.0137$ in leave-one-dataset-out. The advantage does
+        not come from the dataset seen during development.
+
+  \item \textbf{Broken trials and MSE.} Fold~1 contains three trials with noise above 50, which are excluded
+        from all correlations. They are kept in the MSE, where a few extreme frames dominate the mean:
+
+        \smallskip
+        \centering
+        \begin{tabular}{lcc}
+          \toprule
+          Fold 1 MSE  & all trials & without the 3 trials \\
+          \midrule
+          CASCADE     & 0.475 & 0.057 \\
+          Transformer & 0.076 & 0.047 \\
+          Ridge       & 2.085 & 0.092 \\
+          \bottomrule
+        \end{tabular}
+        \smallskip
+
+        \raggedright
+        This is why we report the median MSE over folds rather than the mean. Without these trials the
+        transformer still has the lowest MSE.
+
+  \item \textbf{Noise and indicator.} All 33 test neurons with trials above noise level 7 are GCaMP8, so
+        the noise analysis (Section~\ref{sec:noise}) cannot fully separate the effect of noise from that
+        of the indicator. Two results point to noise: within GCaMP8 the gain still rises with noise, and
+        the noise-token ablation (Appendix~A), which compares models on the same neurons, gains most
+        above level 7.
+\end{itemize}
+
+\section*{Appendix C: Use of AI tools}
+We used Claude, mainly as writing and syntax assistant. It helped
+refactor and clean the code, write
+docstrings, code comments and parts of the README and suggest wording and LaTeX fixes for the report. The research question, the model design, the experiments and the interpretation of the results are our own. All AI-generated content was reviewed and run by us, every number in the report is produced by our code from the saved predictions,
+and we take full responsibility for the content of this report.
 
 \end{document}
