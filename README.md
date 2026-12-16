@@ -14,7 +14,7 @@ Correlation per neuron, mean ± std over folds; MSE: median over folds.
 
 | Model | All | GCaMP6 | GCaMP8 | MSE |
 |---|---|---|---|---|
-| CASCADE | 0.8367 ± 0.0062 | 0.8497 ± 0.0149 | 0.8229 ± 0.0227 | 0.0624 |
+| CASCADE | 0.8366 ± 0.0062 | 0.8497 ± 0.0149 | 0.8229 ± 0.0227 | 0.0624 |
 | MOMENT (frozen) + ridge | 0.7903 ± 0.0063 | 0.7734 ± 0.0142 | 0.8069 ± 0.0105 | 0.0571 |
 | Transformer | **0.8456 ± 0.0044** | 0.8523 ± 0.0143 | 0.8383 ± 0.0177 | 0.0572 |
 
@@ -22,6 +22,8 @@ Paired difference transformer − CASCADE: +0.0089 ± 0.0031 (positive in all 4 
 is capped like CASCADE's, at 5M windows per noise level. Full tables in `results/summary/`.
 
 ## Setup
+
+Python 3.9 (the version of the Kuma cluster, where every run was made); `requirements.txt` pins the versions used.
 
 ```bash
 pip install -r requirements.txt        # see the file for the extra MOMENT step
@@ -49,7 +51,9 @@ All training runs on a GPU (we used one L40S per job on EPFL's Kuma cluster, und
 
 Every random step is seeded (split, training windows, transformer members, CASCADE retraining, MOMENT training
 traces), with deterministic cuDNN / TensorFlow kernels, so the same command trains the same models on the same
-hardware. The trained models of the reported run are included (see step 1).
+hardware. The trained models of the reported run are included (see step 1). The reported runs were made before the
+CASCADE and MOMENT seeds and the deterministic kernels were added, so retraining gives very close but not
+bit-identical numbers; the split and the training windows are the same.
 
 **1. Transformer and CASCADE, one job per fold** (`k` = 0..3):
 
@@ -77,11 +81,34 @@ repository (`results/models/transformer/fold<k>_seed0_bag5_cap5M_w16_seed0_d64_l
 set of fold *k* with both models without training (GPU needed). Each fold's models were trained without its test
 neurons, so they are only valid on that fold.
 
+**Leave one dataset out**, one job per held-out dataset (`DSxx` = DS09–DS16, DS30–DS32):
+
+```bash
+sbatch slurm/window.sbatch --lodo DSxx --max_windows 5000000
+```
+
+All neurons of the held-out dataset are the test set, and both models are trained on the other 24 datasets
+(validation neurons as in the folds). Predictions: `results/predictions/lodo_DSxx_seed0_bag5_cap5M_w16_seed0_d64_l3.npz`;
+trained models: `results/models/transformer/lodo_DSxx_seed0_bag5_cap5M_w16_seed0_d64_l3_m<0-4>.pt` and
+`results/models/cascade/cascade_lodo_DSxx_seed0/` (`--lodo DSxx --max_windows 5000000 --no_train` reuses them).
+
+**Uncapped training pool** (all ~12M windows per noise level instead of 5M), one job per fold:
+
+```bash
+sbatch slurm/window.sbatch --fold k --split_seed 0 --max_windows 0
+```
+
+Predictions: `results/predictions/fold<k>_seed0_bag5_w16_seed0_d64_l3.npz`. CASCADE is not retrained here: the
+model of the capped run of the same fold is reused (it has the same name). These runs are not in the report; they show the effect of the cap.
+
 **2. MOMENT baseline** (after step 1 for the same fold, which builds `work/`):
 
 ```bash
 sbatch slurm/moment.sbatch --fold k --split_seed 0
 ```
+
+It needs `momentfm`, installed separately (see `requirements.txt`); the pretrained weights (`AutonLab/MOMENT-1-base`)
+are downloaded from Hugging Face on the first run. Predictions: `results/predictions/moment_linear_base_fold<k>_seed0.npz`.
 
 **3. Tables and figures:**
 
@@ -109,8 +136,20 @@ It needs `results/predictions/` (including the `lodo_*.npz` runs of `models/wind
 | `results.ipynb` | all tables and figures of the report in one notebook |
 | `src/cascade_data/` | ground-truth download and indexing |
 | `slurm/` | job scripts for the Kuma cluster |
-| `results/models/` | trained transformer members and CASCADE models of the reported run, one set per fold |
+| `results/models/` | trained transformer members and CASCADE models of the reported runs, one set per fold and per held-out dataset |
 | `results/predictions/` | test-set predictions of every model and fold (compressed `.npz`), the input of `analysis.py` |
 | `results/splits/` | the four fold splits (train / val / test neuron lists) |
 | `results/summary/` | CV tables (overall, per indicator, per dataset, per noise range) |
 | `report/` | LaTeX source of the report (IEEE template), its figures |
+
+## External code, models and data
+
+- **CASCADE** (Rupprecht et al., *Nature Neuroscience* 24, 2021): baseline and preprocessing. The code in `cascade2p/`
+  is copied from the [official repository](https://github.com/HelmchenLabSoftware/Cascade) (license in
+  `cascade2p/LICENSE`).
+- **CASCADE ground-truth database** (same paper): all training and test data, downloaded by `src/cascade_data/`.
+- **MOMENT-1-base** (Goswami et al., ICML 2024): frozen foundation model, through the
+  [`momentfm`](https://github.com/moment-timeseries-foundation-model/moment) package and the
+  [`AutonLab/MOMENT-1-base`](https://huggingface.co/AutonLab/MOMENT-1-base) weights.
+- **Libraries**: PyTorch (transformer, MOMENT), TensorFlow / Keras (CASCADE), NumPy, SciPy, h5py, matplotlib,
+  pandas, Jupyter, PyYAML and ruamel.yaml; see `requirements.txt`.
