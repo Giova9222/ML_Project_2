@@ -19,7 +19,7 @@ from pathlib import Path
 
 REPO = "HelmchenLabSoftware/Cascade"
 GT_PATH = "Ground_truth"
-BRANCH = "master"
+BRANCH = "5c5ccef3e45e1bf8b9bf0ae62a23a0f5d1550299"   # CASCADE commit our data matches (pinned 2026-12-17)
 
 _API = "https://api.github.com/repos/{repo}/contents/{path}?ref={ref}"
 _USER_AGENT = "cascade-data/1.0"

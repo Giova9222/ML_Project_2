@@ -1,10 +1,9 @@
 model,noise_level,trials,neurons,corr_mean,corr_std,diff_vs_cascade_mean,diff_vs_cascade_std,corr_pooled
 CASCADE,below 2 (cleaner than training),84,52,0.8733,0.0295,,,0.8745
 CASCADE,2-7 (training range),512,172,0.8418,0.0117,,,0.8413
-CASCADE,above 7 (noisier than training),65,33,0.7670,0.0419,,,0.7644
-MOMENT (frozen) + ridge,below 2 (cleaner than training),84,52,0.7768,0.0313,-0.0966,0.0161,0.7767
-MOMENT (frozen) + ridge,2-7 (training range),512,172,0.7963,0.0091,-0.0455,0.0042,0.7960
-MOMENT (frozen) + ridge,above 7 (noisier than training),65,33,0.8134,0.0503,+0.0465,0.0248,0.8056
+CASCADE,"7-11.3 (above training, inside augmentation)",52,30,0.7954,0.0567,,,0.7844
+CASCADE,above 11.3 (beyond augmentation),13,7,0.6128,0.0897,,,0.5881
 Transformer,below 2 (cleaner than training),84,52,0.8736,0.0214,+0.0002,0.0087,0.8746
 Transformer,2-7 (training range),512,172,0.8469,0.0115,+0.0051,0.0031,0.8465
-Transformer,above 7 (noisier than training),65,33,0.8169,0.0445,+0.0499,0.0163,0.8108
+Transformer,"7-11.3 (above training, inside augmentation)",52,30,0.8321,0.0506,+0.0367,0.0067,0.8218
+Transformer,above 11.3 (beyond augmentation),13,7,0.7162,0.0664,+0.1033,0.1270,0.7116

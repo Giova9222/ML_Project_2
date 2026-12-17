@@ -1,35 +1,38 @@
-"""Constants and helpers shared by the training script and the analysis scripts."""
+"""Shared constants and helper functions for training and analysis scripts."""
 import glob, os
 import numpy as np
 
-ROOT = os.path.dirname(os.path.abspath(__file__))     # the repository
-FS = 7.5             # frame rate (Hz) after resampling, as CASCADE's 7.5 Hz models
+ROOT = os.path.dirname(os.path.abspath(__file__))     # repository root
+FS = 7.5             # resampled frame rate in Hz (matches CASCADE 7.5 Hz models)
 WIN = 16             # frames per transformer window (2.1 s)
-EDGE = 32            # frames cut from each end of a trial before scoring
-SMOOTHING = 0.2      # s, std of the Gaussian that turns spike counts into the target rate
-BROKEN = 50          # trials with a noise level above this are broken recordings (3 trials: 102, 110, 479)
+EDGE = 32            # frames trimmed from each end of a trial before scoring
+SMOOTHING = 0.2      # Gaussian std (s) used to smooth spike counts into target rates
+BROKEN = 50          # noise-level threshold above which recordings are treated as broken
+
+# Calcium indicator for each test dataset
 INDICATOR = {"DS09": "GCaMP6f", "DS10": "GCaMP6f", "DS11": "GCaMP6f", "DS12": "GCaMP6s", "DS13": "GCaMP6s",
              "DS14": "GCaMP6s", "DS15": "GCaMP6s", "DS16": "GCaMP6s", "DS30": "GCaMP8f", "DS31": "GCaMP8m",
-             "DS32": "GCaMP8s"}      # the test datasets
+             "DS32": "GCaMP8s"}      
 
 
 def noise_level(trace, fs=FS):
-    """CASCADE's noise level of a dF/F trace (% s^1/2): median absolute frame-to-frame change."""
+    """Compute CASCADE's noise level (% * s^1/2) from median frame-to-frame dF/F differences."""
     return np.nanmedian(np.abs(np.diff(trace))) / np.sqrt(fs) * 100
 
 
 def resample(rec, fs=FS):
-    """One recording of a ground-truth .mat file at `fs`: dF/F and the true spike count of every frame."""
+    """Resample one ground-truth recording to 'fs' Hz, returning dF/F and per-frame spike counts."""
     t_new = np.arange(rec["t"][0], rec["t"][-1], 1 / fs)
     dff = np.interp(t_new, rec["t"], rec["dff"])
-    dff[0] = dff[1]                                     # first frame is a -1 artifact
+    dff[0] = dff[1]                                     # replace -1 artifact in the first frame
     counts, _ = np.histogram(rec["spikes"], bins=np.append(t_new, t_new[-1] + 1 / fs))
     return dff, counts
 
 
 def load_trials(folder, edge=EDGE, win=WIN):
-    """(neuron, dataset, dff, counts) for every trial of the .mat files in `folder`; neuron = 'DSxx/file.mat'.
-    Trials too short to score (at most 2 * edge + win frames) are skipped."""
+    """Load (neuron, dataset, dff, counts) tuples for all valid trials in 'folder'.
+    Skips trials too short to score (at most '2 * edge + win' frames).
+    """
     from cascade2p import utils
     ds = os.path.basename(folder)[:4]
     trials = []
@@ -42,13 +45,13 @@ def load_trials(folder, edge=EDGE, win=WIN):
 
 
 def load_fold_with_spikes(fold, run):
-    """Saved predictions of one fold (results/predictions/fold<k>_seed0_<run>.npz), plus the true spike counts
-    per frame of every test trial, read again from data/raw and trimmed like the predictions."""
+    """Load saved predictions for one fold alongside trimmed ground-truth spike counts per trial."""
     from cascade2p import utils
     pred = np.load(os.path.join(ROOT, "results", "predictions", f"fold{fold}_seed0_{run}.npz"))
-    first = np.flatnonzero(np.r_[True, np.diff(pred["trial"]) != 0])     # first frame of every trial
-    trial_neuron = list(pred["neuron"][first])                          # 'DS32/<file>.mat' per trial
-    names, counts = [], []                         # same order and filter as window_transformer.py
+    first = np.flatnonzero(np.r_[True, np.diff(pred["trial"]) != 0])     # start index of each trial
+    trial_neuron = list(pred["neuron"][first])                          # neuron ID ('DSxx/file.mat') per trial
+    # Reload raw spike counts using the same ordering and length filter as window_transformer.py
+    names, counts = [], []                        
     for name in dict.fromkeys(trial_neuron):
         ds, file = name.split("/")
         path, = glob.glob(os.path.join(ROOT, "data", "raw", f"{ds}-*", file))
@@ -64,8 +67,9 @@ def load_fold_with_spikes(fold, run):
 
 
 def neuron_scores(neuron, target, pred, frames=None):
-    """{neuron: correlation} for every neuron with at least one spike, on `frames` only if given (bool mask).
-    One value per neuron (its trials concatenated), so neurons with more trials do not weigh more."""
+    """Compute per-neuron correlation over all trials (optionally restricted to 'frames').
+    Skips spike-free neurons and weights each neuron equally regardless of trial count.
+    """
     frames = np.ones(len(neuron), bool) if frames is None else frames
     scores = {}
     for n in np.unique(neuron[frames]):

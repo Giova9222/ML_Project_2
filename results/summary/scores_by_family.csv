@@ -1,37 +1,37 @@
 split,model,family,neurons,correlation,mse_all
+fold0,Ridge (raw windows),All,63,0.7765,0.1062
+fold0,Ridge (raw windows),GCaMP6,33,0.7722,
+fold0,Ridge (raw windows),GCaMP8,30,0.7813,
 fold0,CASCADE,All,63,0.8290,0.0668
 fold0,CASCADE,GCaMP6,33,0.8536,
 fold0,CASCADE,GCaMP8,30,0.8020,
-fold0,MOMENT (frozen) + ridge,All,63,0.7828,0.0677
-fold0,MOMENT (frozen) + ridge,GCaMP6,33,0.7692,
-fold0,MOMENT (frozen) + ridge,GCaMP8,30,0.7979,
 fold0,Transformer,All,63,0.8389,0.0585
 fold0,Transformer,GCaMP6,33,0.8541,
 fold0,Transformer,GCaMP8,30,0.8223,
-fold1,CASCADE,All,60,0.8370,0.4745
+fold1,Ridge (raw windows),All,60,0.7613,0.0922
+fold1,Ridge (raw windows),GCaMP6,30,0.7576,
+fold1,Ridge (raw windows),GCaMP8,30,0.7649,
+fold1,CASCADE,All,60,0.8429,0.0571
 fold1,CASCADE,GCaMP6,30,0.8689,
-fold1,CASCADE,GCaMP8,30,0.8051,
-fold1,MOMENT (frozen) + ridge,All,60,0.7933,0.0473
-fold1,MOMENT (frozen) + ridge,GCaMP6,30,0.7884,
-fold1,MOMENT (frozen) + ridge,GCaMP8,30,0.7983,
-fold1,Transformer,All,60,0.8477,0.0757
+fold1,CASCADE,GCaMP8,30,0.8169,
+fold1,Transformer,All,60,0.8516,0.0470
 fold1,Transformer,GCaMP6,30,0.8714,
-fold1,Transformer,GCaMP8,30,0.8239,
+fold1,Transformer,GCaMP8,30,0.8318,
+fold2,Ridge (raw windows),All,57,0.7462,0.0587
+fold2,Ridge (raw windows),GCaMP6,28,0.7139,
+fold2,Ridge (raw windows),GCaMP8,29,0.7774,
 fold2,CASCADE,All,57,0.8365,0.0456
 fold2,CASCADE,GCaMP6,28,0.8353,
 fold2,CASCADE,GCaMP8,29,0.8377,
-fold2,MOMENT (frozen) + ridge,All,57,0.7879,0.0510
-fold2,MOMENT (frozen) + ridge,GCaMP6,28,0.7558,
-fold2,MOMENT (frozen) + ridge,GCaMP8,29,0.8189,
 fold2,Transformer,All,57,0.8472,0.0406
 fold2,Transformer,GCaMP6,28,0.8388,
 fold2,Transformer,GCaMP8,29,0.8554,
+fold3,Ridge (raw windows),All,53,0.7771,0.0889
+fold3,Ridge (raw windows),GCaMP6,25,0.7588,
+fold3,Ridge (raw windows),GCaMP8,28,0.7935,
 fold3,CASCADE,All,53,0.8441,0.0581
 fold3,CASCADE,GCaMP6,25,0.8411,
 fold3,CASCADE,GCaMP8,28,0.8467,
-fold3,MOMENT (frozen) + ridge,All,53,0.7973,0.0632
-fold3,MOMENT (frozen) + ridge,GCaMP6,25,0.7804,
-fold3,MOMENT (frozen) + ridge,GCaMP8,28,0.8123,
 fold3,Transformer,All,53,0.8484,0.0558
 fold3,Transformer,GCaMP6,25,0.8447,
 fold3,Transformer,GCaMP8,28,0.8518,

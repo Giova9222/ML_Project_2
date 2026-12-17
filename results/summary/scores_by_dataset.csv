@@ -1,4 +1,16 @@
 split,model,dataset,indicator,neurons,correlation,mse
+fold0,Ridge (raw windows),All,all,63,0.7765,0.1062
+fold0,Ridge (raw windows),DS09,GCaMP6f,3,0.8421,0.0230
+fold0,Ridge (raw windows),DS10,GCaMP6f,6,0.7725,0.0916
+fold0,Ridge (raw windows),DS11,GCaMP6f,7,0.6637,0.1179
+fold0,Ridge (raw windows),DS12,GCaMP6s,2,0.8616,0.0313
+fold0,Ridge (raw windows),DS13,GCaMP6s,7,0.8085,0.0532
+fold0,Ridge (raw windows),DS14,GCaMP6s,2,0.8238,0.6671
+fold0,Ridge (raw windows),DS15,GCaMP6s,3,0.7787,0.1406
+fold0,Ridge (raw windows),DS16,GCaMP6s,3,0.7700,1.2433
+fold0,Ridge (raw windows),DS30,GCaMP8f,9,0.6960,0.0804
+fold0,Ridge (raw windows),DS31,GCaMP8m,11,0.7581,0.0455
+fold0,Ridge (raw windows),DS32,GCaMP8s,10,0.8835,0.0368
 fold0,CASCADE,All,all,63,0.8290,0.0668
 fold0,CASCADE,DS09,GCaMP6f,3,0.9153,0.0075
 fold0,CASCADE,DS10,GCaMP6f,6,0.8750,0.0374
@@ -11,18 +23,6 @@ fold0,CASCADE,DS16,GCaMP6s,3,0.7662,1.0648
 fold0,CASCADE,DS30,GCaMP8f,9,0.7389,0.0689
 fold0,CASCADE,DS31,GCaMP8m,11,0.8029,0.0468
 fold0,CASCADE,DS32,GCaMP8s,10,0.8576,0.0471
-fold0,MOMENT (frozen) + ridge,All,all,63,0.7828,0.0677
-fold0,MOMENT (frozen) + ridge,DS09,GCaMP6f,3,0.8687,0.0377
-fold0,MOMENT (frozen) + ridge,DS10,GCaMP6f,6,0.8109,0.0493
-fold0,MOMENT (frozen) + ridge,DS11,GCaMP6f,7,0.6454,0.0889
-fold0,MOMENT (frozen) + ridge,DS12,GCaMP6s,2,0.8596,0.0582
-fold0,MOMENT (frozen) + ridge,DS13,GCaMP6s,7,0.8113,0.0825
-fold0,MOMENT (frozen) + ridge,DS14,GCaMP6s,2,0.7086,0.0928
-fold0,MOMENT (frozen) + ridge,DS15,GCaMP6s,3,0.7992,0.1393
-fold0,MOMENT (frozen) + ridge,DS16,GCaMP6s,3,0.7270,1.0560
-fold0,MOMENT (frozen) + ridge,DS30,GCaMP8f,9,0.7559,0.0443
-fold0,MOMENT (frozen) + ridge,DS31,GCaMP8m,11,0.7942,0.0353
-fold0,MOMENT (frozen) + ridge,DS32,GCaMP8s,10,0.8397,0.0421
 fold0,Transformer,All,all,63,0.8389,0.0585
 fold0,Transformer,DS09,GCaMP6f,3,0.9373,0.0062
 fold0,Transformer,DS10,GCaMP6f,6,0.8712,0.0411
@@ -35,7 +35,19 @@ fold0,Transformer,DS16,GCaMP6s,3,0.7614,1.0745
 fold0,Transformer,DS30,GCaMP8f,9,0.7744,0.0425
 fold0,Transformer,DS31,GCaMP8m,11,0.8270,0.0342
 fold0,Transformer,DS32,GCaMP8s,10,0.8601,0.0441
-fold1,CASCADE,All,all,60,0.8370,0.4745
+fold1,Ridge (raw windows),All,all,60,0.7613,0.0922
+fold1,Ridge (raw windows),DS09,GCaMP6f,3,0.8114,0.0197
+fold1,Ridge (raw windows),DS10,GCaMP6f,6,0.7707,0.0613
+fold1,Ridge (raw windows),DS11,GCaMP6f,6,0.5964,0.1178
+fold1,Ridge (raw windows),DS12,GCaMP6s,2,0.8727,0.0220
+fold1,Ridge (raw windows),DS13,GCaMP6s,7,0.8168,0.0846
+fold1,Ridge (raw windows),DS14,GCaMP6s,2,0.8099,0.2080
+fold1,Ridge (raw windows),DS15,GCaMP6s,2,0.7767,0.1322
+fold1,Ridge (raw windows),DS16,GCaMP6s,2,0.7281,0.2575
+fold1,Ridge (raw windows),DS30,GCaMP8f,9,0.6552,0.0502
+fold1,Ridge (raw windows),DS31,GCaMP8m,11,0.7783,0.0413
+fold1,Ridge (raw windows),DS32,GCaMP8s,10,0.8488,0.1565
+fold1,CASCADE,All,all,60,0.8429,0.0571
 fold1,CASCADE,DS09,GCaMP6f,3,0.9143,0.0070
 fold1,CASCADE,DS10,GCaMP6f,6,0.8972,0.0318
 fold1,CASCADE,DS11,GCaMP6f,6,0.7629,0.0607
@@ -46,20 +58,8 @@ fold1,CASCADE,DS15,GCaMP6s,2,0.9009,0.0516
 fold1,CASCADE,DS16,GCaMP6s,2,0.8753,0.1569
 fold1,CASCADE,DS30,GCaMP8f,9,0.7341,0.0313
 fold1,CASCADE,DS31,GCaMP8m,11,0.8709,0.0330
-fold1,CASCADE,DS32,GCaMP8s,10,0.7965,1.5474
-fold1,MOMENT (frozen) + ridge,All,all,60,0.7933,0.0473
-fold1,MOMENT (frozen) + ridge,DS09,GCaMP6f,3,0.8472,0.0389
-fold1,MOMENT (frozen) + ridge,DS10,GCaMP6f,6,0.8025,0.0397
-fold1,MOMENT (frozen) + ridge,DS11,GCaMP6f,6,0.6869,0.0721
-fold1,MOMENT (frozen) + ridge,DS12,GCaMP6s,2,0.8994,0.0366
-fold1,MOMENT (frozen) + ridge,DS13,GCaMP6s,7,0.8085,0.0791
-fold1,MOMENT (frozen) + ridge,DS14,GCaMP6s,2,0.8105,0.0740
-fold1,MOMENT (frozen) + ridge,DS15,GCaMP6s,2,0.7704,0.1268
-fold1,MOMENT (frozen) + ridge,DS16,GCaMP6s,2,0.7763,0.1815
-fold1,MOMENT (frozen) + ridge,DS30,GCaMP8f,9,0.6914,0.0332
-fold1,MOMENT (frozen) + ridge,DS31,GCaMP8m,11,0.8351,0.0333
-fold1,MOMENT (frozen) + ridge,DS32,GCaMP8s,10,0.8540,0.0478
-fold1,Transformer,All,all,60,0.8477,0.0757
+fold1,CASCADE,DS32,GCaMP8s,10,0.8319,0.1106
+fold1,Transformer,All,all,60,0.8516,0.0470
 fold1,Transformer,DS09,GCaMP6f,3,0.9197,0.0090
 fold1,Transformer,DS10,GCaMP6f,6,0.9006,0.0294
 fold1,Transformer,DS11,GCaMP6f,6,0.7874,0.0623
@@ -70,7 +70,19 @@ fold1,Transformer,DS15,GCaMP6s,2,0.8787,0.0579
 fold1,Transformer,DS16,GCaMP6s,2,0.8609,0.1792
 fold1,Transformer,DS30,GCaMP8f,9,0.7724,0.0231
 fold1,Transformer,DS31,GCaMP8m,11,0.8735,0.0288
-fold1,Transformer,DS32,GCaMP8s,10,0.8157,0.1785
+fold1,Transformer,DS32,GCaMP8s,10,0.8393,0.0814
+fold2,Ridge (raw windows),All,all,57,0.7462,0.0587
+fold2,Ridge (raw windows),DS09,GCaMP6f,3,0.7542,0.0330
+fold2,Ridge (raw windows),DS10,GCaMP6f,6,0.6694,0.1692
+fold2,Ridge (raw windows),DS11,GCaMP6f,6,0.6182,0.0745
+fold2,Ridge (raw windows),DS12,GCaMP6s,1,0.8620,0.0568
+fold2,Ridge (raw windows),DS13,GCaMP6s,6,0.7672,0.0847
+fold2,Ridge (raw windows),DS14,GCaMP6s,2,0.7939,0.0164
+fold2,Ridge (raw windows),DS15,GCaMP6s,2,0.7900,0.2233
+fold2,Ridge (raw windows),DS16,GCaMP6s,2,0.6844,0.2611
+fold2,Ridge (raw windows),DS30,GCaMP8f,9,0.6882,0.0623
+fold2,Ridge (raw windows),DS31,GCaMP8m,10,0.7411,0.0436
+fold2,Ridge (raw windows),DS32,GCaMP8s,10,0.8940,0.0300
 fold2,CASCADE,All,all,57,0.8365,0.0456
 fold2,CASCADE,DS09,GCaMP6f,3,0.8830,0.0140
 fold2,CASCADE,DS10,GCaMP6f,6,0.8513,0.0925
@@ -83,18 +95,6 @@ fold2,CASCADE,DS16,GCaMP6s,2,0.8228,0.1412
 fold2,CASCADE,DS30,GCaMP8f,9,0.7880,0.0456
 fold2,CASCADE,DS31,GCaMP8m,10,0.8450,0.0244
 fold2,CASCADE,DS32,GCaMP8s,10,0.8752,0.0556
-fold2,MOMENT (frozen) + ridge,All,all,57,0.7879,0.0510
-fold2,MOMENT (frozen) + ridge,DS09,GCaMP6f,3,0.8363,0.0168
-fold2,MOMENT (frozen) + ridge,DS10,GCaMP6f,6,0.7865,0.1378
-fold2,MOMENT (frozen) + ridge,DS11,GCaMP6f,6,0.6556,0.0431
-fold2,MOMENT (frozen) + ridge,DS12,GCaMP6s,1,0.8158,0.0704
-fold2,MOMENT (frozen) + ridge,DS13,GCaMP6s,6,0.7824,0.1006
-fold2,MOMENT (frozen) + ridge,DS14,GCaMP6s,2,0.7204,0.0558
-fold2,MOMENT (frozen) + ridge,DS15,GCaMP6s,2,0.7877,0.1950
-fold2,MOMENT (frozen) + ridge,DS16,GCaMP6s,2,0.7368,0.1590
-fold2,MOMENT (frozen) + ridge,DS30,GCaMP8f,9,0.7785,0.0324
-fold2,MOMENT (frozen) + ridge,DS31,GCaMP8m,10,0.8075,0.0249
-fold2,MOMENT (frozen) + ridge,DS32,GCaMP8s,10,0.8668,0.0523
 fold2,Transformer,All,all,57,0.8472,0.0406
 fold2,Transformer,DS09,GCaMP6f,3,0.9062,0.0097
 fold2,Transformer,DS10,GCaMP6f,6,0.8759,0.0859
@@ -107,6 +107,18 @@ fold2,Transformer,DS16,GCaMP6s,2,0.8140,0.1483
 fold2,Transformer,DS30,GCaMP8f,9,0.8279,0.0292
 fold2,Transformer,DS31,GCaMP8m,10,0.8515,0.0225
 fold2,Transformer,DS32,GCaMP8s,10,0.8841,0.0511
+fold3,Ridge (raw windows),All,all,53,0.7771,0.0889
+fold3,Ridge (raw windows),DS09,GCaMP6f,2,0.7858,0.0306
+fold3,Ridge (raw windows),DS10,GCaMP6f,5,0.7707,0.1153
+fold3,Ridge (raw windows),DS11,GCaMP6f,6,0.6431,0.2232
+fold3,Ridge (raw windows),DS12,GCaMP6s,1,0.8307,0.0160
+fold3,Ridge (raw windows),DS13,GCaMP6s,6,0.7876,0.0758
+fold3,Ridge (raw windows),DS14,GCaMP6s,1,0.8296,0.0243
+fold3,Ridge (raw windows),DS15,GCaMP6s,2,0.8000,0.2442
+fold3,Ridge (raw windows),DS16,GCaMP6s,2,0.8503,1.5388
+fold3,Ridge (raw windows),DS30,GCaMP8f,9,0.6929,0.0406
+fold3,Ridge (raw windows),DS31,GCaMP8m,10,0.7772,0.0501
+fold3,Ridge (raw windows),DS32,GCaMP8s,9,0.9123,0.0522
 fold3,CASCADE,All,all,53,0.8441,0.0581
 fold3,CASCADE,DS09,GCaMP6f,2,0.8817,0.0146
 fold3,CASCADE,DS10,GCaMP6f,5,0.8997,0.0631
@@ -119,18 +131,6 @@ fold3,CASCADE,DS16,GCaMP6s,2,0.8790,1.0365
 fold3,CASCADE,DS30,GCaMP8f,9,0.8321,0.0181
 fold3,CASCADE,DS31,GCaMP8m,10,0.8537,0.0327
 fold3,CASCADE,DS32,GCaMP8s,9,0.8536,0.0538
-fold3,MOMENT (frozen) + ridge,All,all,53,0.7973,0.0632
-fold3,MOMENT (frozen) + ridge,DS09,GCaMP6f,2,0.8362,0.0148
-fold3,MOMENT (frozen) + ridge,DS10,GCaMP6f,5,0.8010,0.0877
-fold3,MOMENT (frozen) + ridge,DS11,GCaMP6f,6,0.6805,0.1790
-fold3,MOMENT (frozen) + ridge,DS12,GCaMP6s,1,0.8477,0.0768
-fold3,MOMENT (frozen) + ridge,DS13,GCaMP6s,6,0.8096,0.0791
-fold3,MOMENT (frozen) + ridge,DS14,GCaMP6s,1,0.6934,0.1391
-fold3,MOMENT (frozen) + ridge,DS15,GCaMP6s,2,0.8308,0.1783
-fold3,MOMENT (frozen) + ridge,DS16,GCaMP6s,2,0.8449,0.9090
-fold3,MOMENT (frozen) + ridge,DS30,GCaMP8f,9,0.7587,0.0224
-fold3,MOMENT (frozen) + ridge,DS31,GCaMP8m,10,0.7965,0.0369
-fold3,MOMENT (frozen) + ridge,DS32,GCaMP8s,9,0.8835,0.0378
 fold3,Transformer,All,all,53,0.8484,0.0558
 fold3,Transformer,DS09,GCaMP6f,2,0.8947,0.0114
 fold3,Transformer,DS10,GCaMP6f,5,0.9024,0.0550

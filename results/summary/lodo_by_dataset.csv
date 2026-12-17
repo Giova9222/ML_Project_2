@@ -1,4 +1,4 @@
-held_out,indicator,neurons,cascade,transformer,difference,transformer_better,wilcoxon_p
+held_out,indicator,neurons,cascade,transformer,difference,transformer_better,p_value
 DS09,GCaMP6f,11,0.8935,0.9142,+0.0207,10/11,0.00293
 DS10,GCaMP6f,23,0.8695,0.8812,+0.0117,13/23,0.0277
 DS11,GCaMP6f,25,0.7749,0.7776,+0.0027,9/25,0.672
