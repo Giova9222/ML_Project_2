@@ -67,27 +67,13 @@ def run_fold(k, tmp):
     # Recreate the saved train, validation, and test folder layout inside the temporary directory
     print(f"Fold {k}", flush=True)
     split = json.loads((RESULTS / "splits" / f"fold{k}_seed0.json").read_text())
-    folders = {}
-    for part, datasets in split.items():
-        folders[part] = []
-        for ds, files in datasets.items():
-            folder = Path(tmp) / part / ds
-            folder.mkdir(parents=True)
-            folders[part].append(str(folder))
-            for name in files:
-                src = (Path("data/raw") / ds / name).resolve(strict=True)
-                if os.name == "nt":
-                    os.link(src, folder / name)
-                else:
-                    (folder / name).symlink_to(src)
+    folders = wt.link_split(split, tmp)
 
     # Build the training set, verify dataset and noise coverage, and fit the penalty path
     np.random.seed(0)
     train = folders["train"]
     X, y, levels, datasets = wt.cascade_training_set(
         train, int(wt.CASCADE_SAMPLES / len(train)), 5_000_000, WIN)
-    if len(np.unique(datasets)) != len(train) or set(np.unique(levels)) != set(wt.NOISE_LEVELS):
-        raise RuntimeError("Missing training datasets or noise levels; inspect preprocessing logs.")
     path = list(fit_path(X, y))
     del X, y, levels, datasets
 

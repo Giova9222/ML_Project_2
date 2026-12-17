@@ -8,7 +8,6 @@ Usage:
 """
 import argparse
 import csv
-import json
 import os
 import sys
 from pathlib import Path
@@ -48,16 +47,11 @@ def train(k):
         raise RuntimeError("Training needs CUDA")
     args = config(k)
     names = wt.run_names(args)
-    torch.manual_seed(args.seed)
-    np.random.seed(args.seed)
-    torch.backends.cudnn.deterministic = True
-    torch.backends.cudnn.benchmark = False
-    torch.set_float32_matmul_precision("high")
+    wt.seed_everything(args.seed)
 
     # Recreate the CV split, verify it matches the reported run, and load train and validation data
     split = wt.make_split(names.split, args.split_seed, k)
-    if split != json.loads(Path(f"results/splits/fold{k}_seed0.json").read_text()):
-        raise ValueError(f"fold {k}: split differs from the reported run")
+    wt.check_split(split, k, args.split_seed)
     folders = [f"{names.split}/train/{ds}" for ds in wt.ALL]
     val = wt.load_recordings([f"{names.split}/val/{ds}" for ds in split["val"]], EDGE, WIN)
     X, Y, noise, _ = wt.load_training_set(names.cache, folders, int(wt.CASCADE_SAMPLES / len(folders)),

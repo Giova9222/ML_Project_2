@@ -33,14 +33,9 @@ def train():
         raise RuntimeError("Training requires a CUDA GPU.")
 
     # Build the full training set, verify coverage, and move tensors to GPU
-    np.random.seed(0)
-    torch.backends.cudnn.deterministic = True
-    torch.backends.cudnn.benchmark = False
-    torch.set_float32_matmul_precision("high")
+    wt.seed_everything(0)
     X, Y, noise, ds = wt.cascade_training_set(
         [str(p) for p in folders], int(wt.CASCADE_SAMPLES / len(folders)), MAX_WINDOWS, WIN)
-    if len(np.unique(ds)) != len(folders) or set(np.unique(noise)) != set(wt.NOISE_LEVELS):
-        raise RuntimeError("Missing datasets or noise levels after preprocessing. Check the training log.")
     data = [torch.as_tensor(a, device="cuda", dtype=torch.float32) for a in (X, Y, noise)]
     del X, Y, noise, ds
 

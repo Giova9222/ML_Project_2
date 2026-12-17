@@ -16,7 +16,7 @@ from scipy.ndimage import gaussian_filter1d
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # repo root, for 'models', 'common' and 'cascade2p'
 from models import baseline_model
 from cascade2p import utils
-from common import EDGE as MIN_EDGE, FS, SMOOTHING, load_trials, noise_level
+from common import EDGE as MIN_EDGE, FS, SMOOTHING, load_trials, neuron_scores, noise_level
 
 # All 25 ground-truth datasets
 ALL = ["DS02-OGB1-2-m-V1", "DS03-Cal520-m-S1", "DS04-OGB1-zf-pDp",
@@ -118,20 +118,50 @@ def make_split(split_dir, seed, fold=None, lodo=None):
         if n_val:
             split["val"][ds] = sorted(rest[:n_val])
         split["train"][ds] = sorted(rest[n_val:])
+    link_split(split, split_dir)
+    with open(path, "w") as f:
+        json.dump(split, f, indent=1)
+    return split
+
+
+def link_split(split, split_dir):
+    """Link the neuron files of 'split' into 'split_dir/<part>/<dataset>/' and return the folders per part."""
+    folders = {}
     for part, datasets in split.items():
+        folders[part] = []
         for ds, files in datasets.items():
-            os.makedirs(f"{split_dir}/{part}/{ds}", exist_ok=True)
+            folder = f"{split_dir}/{part}/{ds}"
+            os.makedirs(folder, exist_ok=True)
+            folders[part].append(folder)
             for name in files:
-                link = f"{split_dir}/{part}/{ds}/{name}"
+                link = f"{folder}/{name}"
                 if not os.path.exists(link):
                     src = os.path.abspath(f"data/raw/{ds}/{name}")
+                    if not os.path.exists(src):
+                        raise FileNotFoundError(f"missing ground-truth file {src}")
                     if os.name == "nt":                 # symlinks need admin rights on Windows: use a hard link
                         os.link(src, link)
                     else:
                         os.symlink(src, link)
-    with open(path, "w") as f:
-        json.dump(split, f, indent=1)
-    return split
+    return folders
+
+
+def check_split(split, fold, split_seed=0):
+    """Stop if a rebuilt CV split differs from the one of the reported run (e.g. the upstream data changed)."""
+    saved = f"results/splits/fold{fold}_seed{split_seed}.json"
+    if os.path.exists(saved):
+        with open(saved) as f:
+            if split != json.load(f):
+                raise ValueError(f"fold {fold}: split differs from {saved}; check data/raw/ against the CASCADE commit")
+
+
+def seed_everything(seed):
+    """Seed PyTorch and NumPy and select deterministic cuDNN kernels."""
+    torch.manual_seed(seed)
+    np.random.seed(seed)                        # used by window subsampling
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
+    torch.set_float32_matmul_precision("high")
 
 
 # Training data (CASCADE's own preprocessing)
@@ -142,10 +172,10 @@ def cascade_preprocess(folder, level, per_dataset, win, before_frac=0.5):
         X, Y = utils.preprocess_groundtruth_artificial_noise_balanced(
             [folder], before_frac, win, 1 - before_frac, level, FS, SMOOTHING * FS, verbose=0,
             maximum_traces=per_dataset)
-    except Exception as e:                     
+        return X.reshape(len(X), -1).astype(np.float32), Y.reshape(-1).astype(np.float32)
+    except Exception as e:      # reported here, then caught by the coverage check in cascade_training_set
         print(f"  {os.path.basename(folder)[:4]} noise {level}: no data ({e})", flush=True)
         return np.zeros((0, win), np.float32), np.zeros(0, np.float32)
-    return X.reshape(len(X), -1).astype(np.float32), Y.reshape(-1).astype(np.float32)
 
 
 def cascade_training_set(folders, per_dataset, max_windows, win):
@@ -167,7 +197,12 @@ def cascade_training_set(folders, per_dataset, max_windows, win):
         Ns.append(np.full(len(Y), level, dtype=np.float32))
         Ds.append(D)
         print(f"  noise level {level}: {len(Y)} windows", flush=True)
-    return np.concatenate(Xs), np.concatenate(Ys), np.concatenate(Ns), np.concatenate(Ds)
+    X, Y, N, D = np.concatenate(Xs), np.concatenate(Ys), np.concatenate(Ns), np.concatenate(Ds)
+    missing = [os.path.basename(folders[d]) for d in range(len(folders)) if not (D == d).any()]
+    empty = [level for level, y in zip(NOISE_LEVELS, Ys) if not len(y)]
+    if missing or empty:
+        raise RuntimeError(f"no training windows for datasets {missing} / noise levels {empty}; see the log above")
+    return X, Y, N, D
 
 
 def load_training_set(cache, folders, per_dataset, max_windows, win):
@@ -348,14 +383,9 @@ def predict_transformer(model, trace):
 
 def per_neuron_correlation(names, preds, targets):
     """Compute mean per-neuron correlation (equal weight per neuron, skipping spike-free neurons)."""
-    scores = []
-    for name in sorted(set(names)):
-        idx = [i for i, n in enumerate(names) if n == name]
-        p = np.concatenate([preds[i] for i in idx])
-        g = np.concatenate([targets[i] for i in idx])
-        if g.std() > 0:
-            scores.append(np.corrcoef(p, g)[0, 1])
-    return np.nanmean(scores)
+    neuron = np.concatenate([np.repeat(n, len(p)) for n, p in zip(names, preds)])
+    scores = neuron_scores(neuron, np.concatenate(targets), np.concatenate(preds))
+    return np.nanmean(list(scores.values()))
 
 
 def trim(a, edge):
@@ -389,15 +419,13 @@ def main():
     args = parse_args()
     names = run_names(args)
     win, edge = args.window, max(MIN_EDGE, args.window // 2)      # frames trimmed from each end
-    torch.manual_seed(args.seed)
-    np.random.seed(args.seed)                   # used by window subsampling  
-    torch.backends.cudnn.deterministic = True       
-    torch.backends.cudnn.benchmark = False
-    torch.set_float32_matmul_precision("high")
+    seed_everything(args.seed)
     print(f"run {names.tag} | val {list(VAL_FRAC)} | test {list(TEST_FRAC)}", flush=True)
     
     # Create or load the train/val/test neuron split
     split = make_split(names.split, args.split_seed, args.fold, args.lodo)
+    if args.fold is not None:
+        check_split(split, args.fold, args.split_seed)
     train_datasets = [ds for ds in ALL if ds in split["train"]]       # all 25, or 24 with --lodo
     for part in ("train", "val", "test"):
         print(part, {ds[:4]: len(f) for ds, f in split[part].items()}, flush=True)

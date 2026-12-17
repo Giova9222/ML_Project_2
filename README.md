@@ -86,7 +86,9 @@ taken from the `Ground_truth/` folder of the [CASCADE repository](https://github
 python src/cascade_data/cli.py download --limit 1000000
 ```
 
-The download also fetches DS01 and DS22–DS27; they are not used. Downloads can be resumed.
+The download also fetches DS01 and DS22–DS27; they are not used. Downloads can be resumed. They are pinned to
+CASCADE commit `5c5ccef`, whose files match ours, and `window_transformer.py` stops if a rebuilt fold differs
+from `results/splits/`.
 `python src/cascade_data/cli.py list` lists the datasets.
 
 ## Reproducing the report (no GPU)
