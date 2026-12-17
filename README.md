@@ -167,9 +167,6 @@ Every random step is seeded, but some GPU kernels (the attention backward pass, 
 deterministic, so retraining gives small run-to-run differences, even on the same hardware. The analyses in
 `analysis/` are exactly reproducible from the saved predictions.
 
-If TensorFlow fails to compile GPU kernels (missing `ptxas`), put the CUDA compiler of the pip package on the
-path: `export PATH=$VIRTUAL_ENV/lib/python3.9/site-packages/nvidia/cuda_nvcc/bin:$PATH`.
-
 ## External code and data
 
 - **CASCADE** (Rupprecht et al., *Nature Neuroscience* 24, 2021): baseline, preprocessing and ground-truth
