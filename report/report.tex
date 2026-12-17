@@ -26,7 +26,7 @@
 \begin{abstract}
 Inferring spike rates, how often a neuron fires, from calcium imaging, a microscopy method in which neurons glow brighter when active, is difficult because the brightness signal is slow and noisy. The reference method is CASCADE, a convolutional network. We propose a small transformer that reads 2.1\,s of this signal and predicts the spike rate at its centre, trained on the same neurons and with the same preprocessing as CASCADE. In a 4-fold cross-validation over 233 neurons, it is slightly but consistently
 better than CASCADE in correlation with the true spike rate ($+0.0084 \pm 0.0028$), and trains faster. The
-gap grows on datasets left out of training ($+0.014$) and on recordings above the nominal training noise range ($+0.050$), where CASCADE degrades sharply.
+gap grows on datasets left out of training ($+0.014$) and on recordings above the nominal training noise range ($+0.037$ at levels 7--11.3), where CASCADE degrades sharply.
 \end{abstract}
 
 
@@ -48,10 +48,10 @@ Our contributions are:
 \begin{itemize}\setlength{\itemsep}{0pt}\setlength{\topsep}{2pt}
  \item A window transformer that reads 2.1\,s of $\Delta F/F$, with the noise level of the trace (Section~\ref{sec:data}) as an extra token.
   \item A 4-fold cross-validation over 233 neurons against CASCADE retrained on the same neurons: the
-        transformer is slightly but consistently better ($+0.009$) and trains in less than half the time.
+        transformer is slightly but consistently better ($+0.008$) and trains in less than half the time.
   \item A leave-one-dataset-out evaluation, where the advantage grows on datasets never seen in training.
   \item An analysis by noise level: on recordings noisier than the training range, CASCADE degrades
-        and the gap reaches $+0.05$.
+        and the gap reaches $+0.037$ (levels 7--11.3).
   \item A spike-count analysis: both models overestimate counts, the transformer less, with fewer false
         spikes in silent periods.
 \end{itemize}
@@ -59,7 +59,7 @@ Our contributions are:
 % =====================================================================
 \begin{figure*}[b]
   \centering
-  \includegraphics[width=\textwidth]{figures/example_trace.pdf}
+  \includegraphics[width=0.85\textwidth]{figures/example_trace.pdf}
   \caption{A whole test trial (GCaMP8m, DS31, 164\,s) whose correlations are close to the averages over all test
   neurons. Top: $\Delta F/F$; bottom: spike rates; gray: smoothed ground truth; ticks: true spikes.}
   \label{fig:traces}
@@ -119,7 +119,7 @@ each frame to a $d = 64$ token, capturing the local rise and decay of the transi
 \end{figure}
 
 \textbf{Training.} The model is trained in PyTorch with an MSE loss and AdamW (learning rate $10^{-4}$, weight decay
-0.05, batch 1024). Every random step is seeded, but some GPU kernels (attention backward pass, bf16 autocast) are not bitwise deterministic, so retraining gives small run-to-run differences.
+0.05, batch 1024).
 
 Each batch is augmented with a random gain $g \in [0.6, 1.6]$, an offset in $[-0.1, 0.1]$ and Gaussian noise of
 standard deviation $\sigma \le 0.05$. The noise token is updated so that it still matches the augmented trace,
@@ -134,7 +134,7 @@ noise level, each trained for 10 epochs on at most 5M windows. Each test trace i
 closest noise level. As a simple reference, a ridge regression maps the same 16 frames to the rate at the centre frame,
 trained on the same windows at noise levels 2--7, with its penalty chosen on the validation neurons.
 
-\textbf{Design choices.} The configuration was chosen in exploratory trials run during development, which are not part of the released code and are reported only to motivate the final choices. In these trials, models were tested on two whole held-out datasets chosen to be as
+\textbf{Design choices.} During development (exploratory trials), models were tested on two whole held-out datasets chosen to be as
 different as possible: DS04 (synthetic dye OGB-1, zebrafish, 15 neurons) and DS09 (genetic indicator GCaMP6f,
 mouse V1, 11 neurons). Validation used DS05, and CASCADE was retrained on the same data. An option was kept if it
 improved correlation on both test sets, and between options that scored alike we kept the cheaper one.
@@ -294,7 +294,7 @@ only in silent windows between spikes. (iii)~Correlation ignores amplitude, whic
 (iv)~Following CASCADE, all traces are resampled to 7.5\,Hz, so finer timing available in faster recordings is
 discarded. (v)~All recordings above the nominal noise range are GCaMP8, so noise and indicator are partly
 confounded. The noise-token ablation (Appendix~A) compares models on the same neurons, and there the
-token helps most above level 7 ($+0.029$), which points to the noise level; noisy GCaMP6 recordings
+token helps most at levels 7--11.3 ($+0.029$), which points to the noise level; noisy GCaMP6 recordings
 would still be needed to confirm it.
 
 \section{Conclusion}
