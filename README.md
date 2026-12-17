@@ -55,7 +55,7 @@ All tables are in `results/summary/`, all figures in `report/figures/`.
 │   ├── predictions/            test-set predictions of every model, fold and held-out dataset (.npz)
 │   └── summary/                CSV tables
 ├── cascade2p/                  CASCADE, copied unmodified from the official repository
-├── src/cascade_data/           ground-truth download
+├── src/cascade_data/           ground-truth download helper, provided by the hosting lab (not our code)
 ├── report/                     LaTeX source and figures of the report
 ├── common.py                   constants and helpers shared by models/ and analysis/
 ├── results.ipynb               all tables and figures in one notebook
@@ -172,5 +172,7 @@ deterministic, so retraining gives small run-to-run differences, even on the sam
 - **CASCADE** (Rupprecht et al., *Nature Neuroscience* 24, 2021): baseline, preprocessing and ground-truth
   database. `cascade2p/` is copied from the [official repository](https://github.com/HelmchenLabSoftware/Cascade)
   (license in `cascade2p/LICENSE`).
+- **`src/cascade_data/`**: helper to download and index the CASCADE ground truth, provided by the hosting lab
+  (Priestley group, EPFL). We did not write it; we only use its `download` command.
 - **Libraries:** PyTorch, TensorFlow / Keras, NumPy, SciPy, h5py, matplotlib, pandas, Jupyter, PyYAML,
   ruamel.yaml.
