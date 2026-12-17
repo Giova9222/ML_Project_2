@@ -18,8 +18,8 @@ from unittest.mock import patch
 import numpy as np
 import torch
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # Ensure the repo root is on sys.path
-import window_transformer as wt
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # repo root, for 'models' and 'common'
+from models import window_transformer as wt
 from common import BROKEN, EDGE, WIN, INDICATOR, neuron_scores
 
 OUT = Path("results/noise_ablation")
@@ -107,7 +107,7 @@ def summary():
                 raise ValueError("Inconsistent noise level")
             print(f"fold {k}: {ab['members']} ablation members")
             fixed, normal = ab["constant"], ref["transformer"]
-        masks = {"All": None, "Above 7": (noise > 7) & (noise <= BROKEN)}
+        masks = {"All": noise <= BROKEN, "Above 7": (noise > 7) & (noise <= BROKEN)}     # broken trials excluded
         masks.update({g: rule(noise) for g, rule in NOISE_RANGES.items()})
         for label, mask in masks.items():
             a = neuron_scores(n, y, fixed, mask)

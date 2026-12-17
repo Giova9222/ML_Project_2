@@ -18,8 +18,11 @@ NOISE_RANGES = {"below 2 (cleaner than training)": lambda n: n < 2,
                 "above 11.3 (beyond augmentation)": lambda n: (n > AUGMENTED_MAX) & (n <= BROKEN)}
 
 
-def load_fold(k, run=RUN):
-    """Load frame-level predictions, targets, and metadata for fold 'k' across all three models."""
+def load_fold(k, run=RUN, drop_broken=True):
+    """Load frame-level predictions, targets, and metadata for fold 'k' across all three models.
+    With 'drop_broken' (default), frames of broken trials (noise level above 'BROKEN') are removed,
+    so every correlation and MSE is computed on the same valid frames.
+    """
     main = np.load(path(PREDICTIONS, f"fold{k}_seed0_{run}.npz"))
     neuron, target = main["neuron"], main["target"]
     preds = {"CASCADE": main["cascade"], "Transformer": main["transformer"]}
@@ -28,7 +31,12 @@ def load_fold(k, run=RUN):
             if not np.array_equal(data["neuron"], neuron) or not np.allclose(data["target"], target, atol=1e-5):
                 raise ValueError(f"fold {k}: {model} and transformer predictions are not on the same frames")
             preds[model] = data[key]
-    return neuron, main["dataset"], target, preds, main["trial"], main["noise_level"]
+    dataset, trial, noise = main["dataset"], main["trial"], main["noise_level"]
+    if drop_broken:
+        good = noise <= BROKEN
+        neuron, dataset, target, trial, noise = neuron[good], dataset[good], target[good], trial[good], noise[good]
+        preds = {m: p[good] for m, p in preds.items()}
+    return neuron, dataset, target, preds, trial, noise
 
 
 def in_group(neuron_name, group):
@@ -45,6 +53,7 @@ def mean_over(scores, group):
 
 def cv_tables(run=RUN, out=SUMMARY):
     """Compute and save all 4-fold cross-validation CSV tables for raw-window ridge, CASCADE, and Transformer.
+    Broken trials (noise level above 'BROKEN') are excluded from every correlation and MSE (see 'load_fold').
     Writes:
       cv_summary.csv         fold mean/std, paired diff vs CASCADE, pooled correlation, and MSE
       cv_by_indicator.csv    per-indicator pooled scores (Table II) and paired diffs (Figure 1)
@@ -139,9 +148,9 @@ def cv_tables(run=RUN, out=SUMMARY):
         print(f"{name}: {len(rows)} rows")
 
     # Print compact summary table 
-    print("\n" + "  ".join(f"{h:>12s}" for h in ["model", "family", "corr", "std", "diff", "MSE median"]))
+    print("\n" + "  ".join(f"{h:>12s}" for h in ["model", "family", "corr", "std", "diff", "MSE mean"]))
     for r in summary:
-        print("  ".join(f"{str(v)[:12]:>12s}" for v in (r[0], r[1], r[4], r[5], r[6], r[11])))
+        print("  ".join(f"{str(v)[:12]:>12s}" for v in (r[0], r[1], r[4], r[5], r[6], r[9])))
 
 
 # Figure 1: gain over CASCADE per indicator 

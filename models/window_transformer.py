@@ -13,8 +13,8 @@ from types import SimpleNamespace
 import numpy as np
 import torch
 from scipy.ndimage import gaussian_filter1d
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # Ensure the repo root is on sys.path 
-import baseline_model
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # repo root, for 'models', 'common' and 'cascade2p'
+from models import baseline_model
 from cascade2p import utils
 from common import EDGE as MIN_EDGE, FS, SMOOTHING, load_trials, noise_level
 

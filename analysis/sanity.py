@@ -20,13 +20,13 @@ def sanity_checks(run=RUN):
     # Check DS09 exclusion, broken-trial MSE impact, and high-noise neuron counts across CV folds
     cv, high, rows = [], [], []
     for k in FOLDS:
-        neuron, _, target, preds, trial, noise = load_fold(k, run)
+        neuron, _, target, preds, trial, noise = load_fold(k, run, drop_broken=False)   # broken trials kept for the MSE check
+        good = noise <= BROKEN
         # DS09 was used to choose the architecture
         keep = ~np.char.startswith(neuron, "DS09/")
-        cv.append([np.mean(gain(neuron, target, preds, mask)) for mask in (None, keep)])
+        cv.append([np.mean(gain(neuron, target, preds, mask)) for mask in (good, good & keep)])
 
         # Record high-noise neurons and compare fold MSE with and without broken trials
-        good = noise <= BROKEN
         high.extend(np.unique(neuron[good & (noise > 7)]))
         if not good.all():
             print(f"fold {k}: {len(np.unique(trial[~good]))} trials above {BROKEN}")

@@ -13,21 +13,21 @@ regression on the same 16-frame windows is the linear baseline.
 ## Results
 
 4-fold cross-validation by neuron, 233 GCaMP6/GCaMP8 test neurons. Pearson correlation per neuron, mean ± std
-over folds; MSE: median over folds.
+over folds; MSE: mean over folds. Three broken trials (noise level above 50) are excluded from all metrics.
 
 | Model | All | GCaMP6 | GCaMP8 | MSE |
 |---|---|---|---|---|
-| Ridge | 0.7634 ± 0.0159 | 0.7507 ± 0.0254 | 0.7754 ± 0.0186 | 0.0975 |
-| CASCADE | 0.8366 ± 0.0062 | 0.8497 ± 0.0149 | 0.8229 ± 0.0227 | 0.0624 |
-| Transformer | **0.8456 ± 0.0044** | **0.8523 ± 0.0143** | **0.8383 ± 0.0177** | **0.0572** |
+| Ridge | 0.7653 ± 0.0147 | 0.7507 ± 0.0254 | 0.7793 ± 0.0118 | 0.0865 |
+| CASCADE | 0.8381 ± 0.0069 | 0.8497 ± 0.0149 | 0.8258 ± 0.0202 | 0.0569 |
+| Transformer | **0.8466 ± 0.0054** | **0.8523 ± 0.0143** | **0.8403 ± 0.0159** | **0.0505** |
 
 The transformer's correlation is higher than CASCADE's by:
-- **+0.0089 ± 0.0031** in cross-validation, in all 4 folds;
+- **+0.0084 ± 0.0028** in cross-validation, in all 4 folds;
 - **+0.0137** when the test dataset is left out of training entirely (11 runs, one per dataset), and
   higher on 146 of the 233 neurons;
 - **+0.037** on recordings with noise level 7–11.3, noisier than CASCADE's training data (levels 2–7).
 
-Fixing the noise token to a constant lowers the transformer's correlation by 0.0115 (0.030 on noise above 7),
+Fixing the noise token to a constant lowers the transformer's correlation by 0.0116 (0.030 on noise above 7),
 in all 4 folds (appendix, `results/noise_ablation/summary.csv`).
 
 All tables are in `results/summary/`, all figures in `report/figures/`.
@@ -163,7 +163,9 @@ The summary step runs on CPU from the saved predictions and writes `results/nois
 
 **Final ensemble:** `python models/final_model.py --retrain`.
 
-Every random step is seeded and the GPU kernels are deterministic, so a run is repeatable on the same hardware.
+Every random step is seeded, but some GPU kernels (the attention backward pass, bf16 autocast) are not bitwise
+deterministic, so retraining gives small run-to-run differences, even on the same hardware. The analyses in
+`analysis/` are exactly reproducible from the saved predictions.
 
 If TensorFlow fails to compile GPU kernels (missing `ptxas`), put the CUDA compiler of the pip package on the
 path: `export PATH=$VIRTUAL_ENV/lib/python3.9/site-packages/nvidia/cuda_nvcc/bin:$PATH`.

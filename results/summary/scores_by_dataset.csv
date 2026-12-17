@@ -35,7 +35,7 @@ fold0,Transformer,DS16,GCaMP6s,3,0.7614,1.0745
 fold0,Transformer,DS30,GCaMP8f,9,0.7744,0.0425
 fold0,Transformer,DS31,GCaMP8m,11,0.8270,0.0342
 fold0,Transformer,DS32,GCaMP8s,10,0.8601,0.0441
-fold1,Ridge (raw windows),All,all,60,0.7535,2.0854
+fold1,Ridge (raw windows),All,all,60,0.7613,0.0922
 fold1,Ridge (raw windows),DS09,GCaMP6f,3,0.8114,0.0197
 fold1,Ridge (raw windows),DS10,GCaMP6f,6,0.7707,0.0613
 fold1,Ridge (raw windows),DS11,GCaMP6f,6,0.5964,0.1178
@@ -46,8 +46,8 @@ fold1,Ridge (raw windows),DS15,GCaMP6s,2,0.7767,0.1322
 fold1,Ridge (raw windows),DS16,GCaMP6s,2,0.7281,0.2575
 fold1,Ridge (raw windows),DS30,GCaMP8f,9,0.6552,0.0502
 fold1,Ridge (raw windows),DS31,GCaMP8m,11,0.7783,0.0413
-fold1,Ridge (raw windows),DS32,GCaMP8s,10,0.8025,7.0279
-fold1,CASCADE,All,all,60,0.8370,0.4745
+fold1,Ridge (raw windows),DS32,GCaMP8s,10,0.8488,0.1565
+fold1,CASCADE,All,all,60,0.8429,0.0571
 fold1,CASCADE,DS09,GCaMP6f,3,0.9143,0.0070
 fold1,CASCADE,DS10,GCaMP6f,6,0.8972,0.0318
 fold1,CASCADE,DS11,GCaMP6f,6,0.7629,0.0607
@@ -58,8 +58,8 @@ fold1,CASCADE,DS15,GCaMP6s,2,0.9009,0.0516
 fold1,CASCADE,DS16,GCaMP6s,2,0.8753,0.1569
 fold1,CASCADE,DS30,GCaMP8f,9,0.7341,0.0313
 fold1,CASCADE,DS31,GCaMP8m,11,0.8709,0.0330
-fold1,CASCADE,DS32,GCaMP8s,10,0.7965,1.5474
-fold1,Transformer,All,all,60,0.8477,0.0757
+fold1,CASCADE,DS32,GCaMP8s,10,0.8319,0.1106
+fold1,Transformer,All,all,60,0.8516,0.0470
 fold1,Transformer,DS09,GCaMP6f,3,0.9197,0.0090
 fold1,Transformer,DS10,GCaMP6f,6,0.9006,0.0294
 fold1,Transformer,DS11,GCaMP6f,6,0.7874,0.0623
@@ -70,7 +70,7 @@ fold1,Transformer,DS15,GCaMP6s,2,0.8787,0.0579
 fold1,Transformer,DS16,GCaMP6s,2,0.8609,0.1792
 fold1,Transformer,DS30,GCaMP8f,9,0.7724,0.0231
 fold1,Transformer,DS31,GCaMP8m,11,0.8735,0.0288
-fold1,Transformer,DS32,GCaMP8s,10,0.8157,0.1785
+fold1,Transformer,DS32,GCaMP8s,10,0.8393,0.0814
 fold2,Ridge (raw windows),All,all,57,0.7462,0.0587
 fold2,Ridge (raw windows),DS09,GCaMP6f,3,0.7542,0.0330
 fold2,Ridge (raw windows),DS10,GCaMP6f,6,0.6694,0.1692

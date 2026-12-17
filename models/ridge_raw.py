@@ -13,9 +13,9 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # Ensure the repo root is on sys.path
-import window_transformer as wt
-from common import EDGE, WIN, INDICATOR, neuron_scores
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # repo root, for 'models' and 'common'
+from models import window_transformer as wt
+from common import BROKEN, EDGE, WIN, INDICATOR, neuron_scores
 
 RESULTS = Path("results")
 FOLDS = range(4)
@@ -114,7 +114,7 @@ def run_fold(k, tmp):
 
 def summary():
     """Aggregate saved fold predictions into 'results/summary/ridge_raw.csv'.
-    Reports per-fold and CV mean/SD correlations (All, GCaMP6, GCaMP8) and median frame MSE,
+    Reports per-fold and CV mean/SD correlations (All, GCaMP6, GCaMP8) and mean frame MSE (broken trials excluded),
     checking alignment with the main Transformer predictions when present.
     """
     # Load each fold's predictions, verify alignment, and compute per-group correlations and MSE
@@ -122,11 +122,13 @@ def summary():
     for k in FOLDS:
         with np.load(output_path(k)) as data:
             names, target, pred = data["neuron"], data["target"], data["ridge"]
+            # Noise levels come from the main run on the same frames; broken trials are excluded
             ref = RESULTS / "predictions" / f"fold{k}_seed0_bag5_cap5M_w16_seed0_d64_l3.npz"
-            if ref.exists():
-                with np.load(ref) as other:
-                    np.testing.assert_array_equal(names, other["neuron"])
-                    np.testing.assert_allclose(target, other["target"], atol=1e-5)
+            with np.load(ref) as other:
+                np.testing.assert_array_equal(names, other["neuron"])
+                np.testing.assert_allclose(target, other["target"], atol=1e-5)
+                good = other["noise_level"] <= BROKEN
+            names, target, pred = names[good], target[good], pred[good]
             scores = neuron_scores(names, target, pred)
             corr = [np.nanmean([v for n, v in scores.items() if INDICATOR[n[:4]].startswith(group)])
                     for group in ("", "GCaMP6", "GCaMP8")]
@@ -134,7 +136,7 @@ def summary():
 
     # Append CV summary rows, write the CSV table, and print it
     metrics = np.array(rows)[:, 2:]
-    rows.append(["CV", "", *metrics[:, :3].mean(0), np.median(metrics[:, 3])])
+    rows.append(["CV", "", *metrics[:, :3].mean(0), metrics[:, 3].mean()])
     rows.append(["SD", "", *metrics[:, :3].std(0, ddof=1), ""])
     out = RESULTS / "summary" / "ridge_raw.csv"
     out.parent.mkdir(parents=True, exist_ok=True)

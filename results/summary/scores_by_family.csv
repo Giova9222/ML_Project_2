@@ -8,15 +8,15 @@ fold0,CASCADE,GCaMP8,30,0.8020,
 fold0,Transformer,All,63,0.8389,0.0585
 fold0,Transformer,GCaMP6,33,0.8541,
 fold0,Transformer,GCaMP8,30,0.8223,
-fold1,Ridge (raw windows),All,60,0.7535,2.0854
+fold1,Ridge (raw windows),All,60,0.7613,0.0922
 fold1,Ridge (raw windows),GCaMP6,30,0.7576,
-fold1,Ridge (raw windows),GCaMP8,30,0.7494,
-fold1,CASCADE,All,60,0.8370,0.4745
+fold1,Ridge (raw windows),GCaMP8,30,0.7649,
+fold1,CASCADE,All,60,0.8429,0.0571
 fold1,CASCADE,GCaMP6,30,0.8689,
-fold1,CASCADE,GCaMP8,30,0.8051,
-fold1,Transformer,All,60,0.8477,0.0757
+fold1,CASCADE,GCaMP8,30,0.8169,
+fold1,Transformer,All,60,0.8516,0.0470
 fold1,Transformer,GCaMP6,30,0.8714,
-fold1,Transformer,GCaMP8,30,0.8239,
+fold1,Transformer,GCaMP8,30,0.8318,
 fold2,Ridge (raw windows),All,57,0.7462,0.0587
 fold2,Ridge (raw windows),GCaMP6,28,0.7139,
 fold2,Ridge (raw windows),GCaMP8,29,0.7774,

@@ -10,8 +10,8 @@ from types import SimpleNamespace
 import numpy as np
 import torch
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import window_transformer as wt
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # repo root, for 'models' and 'common'
+from models import window_transformer as wt
 from common import ROOT, FS, WIN, SMOOTHING, noise_level
 
 CHECKPOINT = Path(ROOT) / wt.TRANSFORMER_FOLDER / "final_model.pt"
