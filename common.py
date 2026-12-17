@@ -1,5 +1,7 @@
 """Shared constants and helper functions for training and analysis scripts."""
-import glob, os
+import glob
+import os
+
 import numpy as np
 
 ROOT = os.path.dirname(os.path.abspath(__file__))     # repository root
@@ -12,7 +14,7 @@ BROKEN = 50          # noise-level threshold above which recordings are treated 
 # Calcium indicator for each test dataset
 INDICATOR = {"DS09": "GCaMP6f", "DS10": "GCaMP6f", "DS11": "GCaMP6f", "DS12": "GCaMP6s", "DS13": "GCaMP6s",
              "DS14": "GCaMP6s", "DS15": "GCaMP6s", "DS16": "GCaMP6s", "DS30": "GCaMP8f", "DS31": "GCaMP8m",
-             "DS32": "GCaMP8s"}      
+             "DS32": "GCaMP8s"}
 
 
 def noise_level(trace, fs=FS):
@@ -48,21 +50,23 @@ def load_fold_with_spikes(fold, run):
     """Load saved predictions for one fold alongside trimmed ground-truth spike counts per trial."""
     from cascade2p import utils
     pred = np.load(os.path.join(ROOT, "results", "predictions", f"fold{fold}_seed0_{run}.npz"))
-    first = np.flatnonzero(np.r_[True, np.diff(pred["trial"]) != 0])     # start index of each trial
-    trial_neuron = list(pred["neuron"][first])                          # neuron ID ('DSxx/file.mat') per trial
-    # Reload raw spike counts using the same ordering and length filter as window_transformer.py
-    names, counts = [], []                        
-    for name in dict.fromkeys(trial_neuron):
+    first = np.flatnonzero(np.r_[True, np.diff(pred["trial"]) != 0])     # first frame of each trial
+    trial_neuron = list(pred["neuron"][first])                          # 'DSxx/file.mat' of each trial
+    # reload the spike counts with the same order and length filter as window_transformer.py
+    names, counts = [], []
+    for name in dict.fromkeys(trial_neuron):        # unique neurons, in trial order
         ds, file = name.split("/")
-        path, = glob.glob(os.path.join(ROOT, "data", "raw", f"{ds}-*", file))
+        matches = glob.glob(os.path.join(ROOT, "data", "raw", f"{ds}-*", file))
+        path, = matches
         for rec in utils.load_recordings_from_file(path):
-            dff, c = resample(rec)
+            dff, trial_counts = resample(rec)
             if len(dff) > 2 * EDGE + WIN:
                 names.append(name)
-                counts.append(c[EDGE:-EDGE])
+                counts.append(trial_counts[EDGE:-EDGE])
     assert names == trial_neuron, "test trials do not match the predictions"
     for k in range(len(names)):
-        assert len(counts[k]) == (pred["trial"] == k).sum(), f"trial {k}: length does not match the predictions"
+        n_frames = (pred["trial"] == k).sum()
+        assert len(counts[k]) == n_frames, f"trial {k}: length does not match the predictions"
     return pred, names, counts
 
 
@@ -70,10 +74,14 @@ def neuron_scores(neuron, target, pred, frames=None):
     """Compute per-neuron correlation over all trials (optionally restricted to 'frames').
     Skips spike-free neurons and weights each neuron equally regardless of trial count.
     """
-    frames = np.ones(len(neuron), bool) if frames is None else frames
+    if frames is None:
+        frames = np.ones(len(neuron), bool)
     scores = {}
     for n in np.unique(neuron[frames]):
         m = frames & (neuron == n)
         if target[m].std() > 0:
-            scores[n] = np.corrcoef(pred[m], target[m])[0, 1] if pred[m].std() > 0 else np.nan
+            if pred[m].std() > 0:
+                scores[n] = np.corrcoef(pred[m], target[m])[0, 1]
+            else:
+                scores[n] = np.nan
     return scores

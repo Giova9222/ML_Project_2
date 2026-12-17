@@ -1,6 +1,9 @@
 """Shared paths, constants, I/O utilities, and notebook display helpers for the analyses."""
-import csv, os
+import csv
+import os
+
 import matplotlib.pyplot as plt
+
 from common import ROOT
 
 RUN = "bag5_cap5M_w16_seed0_d64_l3"     # reported run (5M window cap, matching CASCADE)
@@ -29,7 +32,10 @@ def save_figure(fig, out, png_dpi=300, dpi=None):
     """Save 'fig' to 'out' (plus a matching PNG if 'out' is a PDF) and close it."""
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     meta = {"CreationDate": None} if out.endswith(".pdf") else {}     # omit PDF timestamp for reproducible output
-    fig.savefig(out, dpi=dpi, metadata=meta) if dpi else fig.savefig(out, metadata=meta)
+    if dpi:
+        fig.savefig(out, dpi=dpi, metadata=meta)
+    else:
+        fig.savefig(out, metadata=meta)
     if out.endswith(".pdf"):
         fig.savefig(out[:-4] + ".png", dpi=png_dpi)
     plt.close(fig)
@@ -37,16 +43,20 @@ def save_figure(fig, out, png_dpi=300, dpi=None):
 
 def fmt(x, signed=False):
     """Format a float to 4 decimal places (or return an empty string if None)."""
-    return "" if x is None else (f"{x:+.4f}" if signed else f"{x:.4f}")
+    if x is None:
+        return ""
+    if signed:
+        return f"{x:+.4f}"
+    return f"{x:.4f}"
 
-
-# Notebook helpers 
 
 def read_table(name, index=None):
     """Load a summary CSV table as a string DataFrame, preserving exact number formatting."""
     import pandas as pd
     df = pd.read_csv(path(SUMMARY, name), dtype=str, keep_default_na=False)
-    return df.set_index(index) if index else df
+    if index:
+        df = df.set_index(index)
+    return df
 
 
 def pm(mean, std):

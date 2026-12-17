@@ -19,14 +19,14 @@ from common import BROKEN, EDGE, WIN, INDICATOR, neuron_scores
 
 RESULTS = Path("results")
 FOLDS = range(4)
-LAMBDAS = np.logspace(-6, 0, 7)  # L2 penalty grid for MSE plus lambda times squared weight norm
+LAMBDAS = np.logspace(-6, 0, 7)  # penalty grid: MSE + lambda * ||w||^2
 
 
 def fit_path(X, y):
     """Fit ridge models across 'LAMBDAS' using chunked sufficient statistics for bounded memory.
     Yields (lam, weights, bias) on the original feature scale for each penalty in 'LAMBDAS'.
     """
-    # Accumulate second-order sufficient statistics in chunks to limit memory usage
+    # sufficient statistics, accumulated in chunks to keep memory bounded
     gram = np.zeros((WIN, WIN))
     cross = np.zeros(WIN)
     total = np.zeros(WIN)
@@ -36,7 +36,7 @@ def fit_path(X, y):
         cross += block.T @ y[start:start + len(block)]
         total += block.sum(axis=0)
 
-    # Standardize features and solve the normal equations for each penalty
+    # standardize, then solve the normal equations for each penalty
     mu = total / len(y)
     intercept = y.mean(dtype=np.float64)
     cov = gram / len(y) - np.outer(mu, mu)
@@ -50,11 +50,12 @@ def fit_path(X, y):
 
 def recordings(folders):
     """Load trials from 'folders', extract 'WIN' frame windows, and trim 'EDGE' frames."""
-    trials = wt.load_recordings(folders, EDGE, WIN)
-    X = np.concatenate([wt.windows(x, WIN)[EDGE:-EDGE] for _, _, x, _, _ in trials])
-    y = np.concatenate([y[EDGE:-EDGE] for _, _, _, y, _ in trials])
-    names = np.concatenate([np.repeat(n, len(x) - 2 * EDGE) for n, _, x, _, _ in trials])
-    return X, y, names
+    X, y, names = [], [], []
+    for name, _, dff, target, _ in wt.load_recordings(folders, EDGE, WIN):
+        X.append(wt.windows(dff, WIN)[EDGE:-EDGE])
+        y.append(target[EDGE:-EDGE])
+        names.append(np.repeat(name, len(dff) - 2 * EDGE))
+    return np.concatenate(X), np.concatenate(y), np.concatenate(names)
 
 
 def output_path(k):
@@ -64,30 +65,27 @@ def output_path(k):
 
 def run_fold(k, tmp):
     """Fit the ridge baseline on fold 'k', tune 'lambda' on validation, and save test predictions."""
-    # Recreate the saved train, validation, and test folder layout inside the temporary directory
     print(f"Fold {k}", flush=True)
     split = json.loads((RESULTS / "splits" / f"fold{k}_seed0.json").read_text())
     folders = wt.link_split(split, tmp)
 
-    # Build the training set, verify dataset and noise coverage, and fit the penalty path
     np.random.seed(0)
     train = folders["train"]
-    X, y, levels, datasets = wt.cascade_training_set(
-        train, int(wt.CASCADE_SAMPLES / len(train)), 5_000_000, WIN)
-    path = list(fit_path(X, y))
+    per_dataset = int(wt.CASCADE_SAMPLES / len(train))
+    X, y, levels, datasets = wt.cascade_training_set(train, per_dataset, 5_000_000, WIN)
+    fits = list(fit_path(X, y))
     del X, y, levels, datasets
 
-    # Select the penalty with the highest mean per-neuron validation correlation
+    # pick the penalty with the best validation correlation
     val, target, names = recordings(folders["val"])
     scores = []
-    for lam, w, b in path:
+    for lam, w, b in fits:
         pred = np.maximum(val @ w + b, 0)
         corr = np.nanmean(list(neuron_scores(names, target, pred).values()))
         scores.append(corr)
         print(f"  lambda={lam:g} validation r={corr:.6f}")
-    lam, w, b = path[np.nanargmax(scores)]
+    lam, w, b = fits[np.nanargmax(scores)]
 
-    # Evaluate on test recordings, check finiteness, and save predictions
     test, target, names = recordings(folders["test"])
     pred = np.maximum(test @ w + b, 0)
     if not np.isfinite(pred).all():
@@ -98,17 +96,17 @@ def run_fold(k, tmp):
                         penalty=lam, grid=LAMBDAS, validation=scores)
     print(f"  selected lambda={lam:g}, saved {out}", flush=True)
 
+
 def summary():
     """Aggregate saved fold predictions into 'results/summary/ridge_raw.csv'.
     Reports per-fold and CV mean/SD correlations (All, GCaMP6, GCaMP8) and mean frame MSE (broken trials excluded),
     checking alignment with the main Transformer predictions when present.
     """
-    # Load each fold's predictions, verify alignment, and compute per-group correlations and MSE
     rows = []
     for k in FOLDS:
         with np.load(output_path(k)) as data:
             names, target, pred = data["neuron"], data["target"], data["ridge"]
-            # Noise levels come from the main run on the same frames; broken trials are excluded
+            # noise levels come from the main run, which covers the same frames
             ref = RESULTS / "predictions" / f"fold{k}_seed0_bag5_cap5M_w16_seed0_d64_l3.npz"
             with np.load(ref) as other:
                 np.testing.assert_array_equal(names, other["neuron"])
@@ -116,14 +114,17 @@ def summary():
                 good = other["noise_level"] <= BROKEN
             names, target, pred = names[good], target[good], pred[good]
             scores = neuron_scores(names, target, pred)
-            corr = [np.nanmean([v for n, v in scores.items() if INDICATOR[n[:4]].startswith(group)])
-                    for group in ("", "GCaMP6", "GCaMP8")]
-            rows.append([k, float(data["penalty"]), *corr, np.mean((pred - target) ** 2)])
+            corr = []
+            for group in ("", "GCaMP6", "GCaMP8"):       # "" matches every neuron
+                group_scores = [v for n, v in scores.items() if INDICATOR[n[:4]].startswith(group)]
+                corr.append(np.nanmean(group_scores))
+            mse = np.mean((pred - target) ** 2)
+            rows.append([k, float(data["penalty"])] + corr + [mse])
 
-    # Append CV summary rows, write the CSV table, and print it
     metrics = np.array(rows)[:, 2:]
-    rows.append(["CV", "", *metrics[:, :3].mean(0), metrics[:, 3].mean()])
-    rows.append(["SD", "", *metrics[:, :3].std(0, ddof=1), ""])
+    fold_corr, fold_mse = metrics[:, :3], metrics[:, 3]
+    rows.append(["CV", ""] + list(fold_corr.mean(0)) + [fold_mse.mean()])
+    rows.append(["SD", ""] + list(fold_corr.std(0, ddof=1)) + [""])
     out = RESULTS / "summary" / "ridge_raw.csv"
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("w", newline="") as f:
@@ -140,7 +141,8 @@ if __name__ == "__main__":
     mode.add_argument("--summary", action="store_true", help="summarise four saved predictions")
     args = parser.parse_args()
     if not args.summary:
-        for fold in FOLDS if args.fold is None else [args.fold]:
+        folds = FOLDS if args.fold is None else [args.fold]
+        for fold in folds:
             with TemporaryDirectory() as tmp:
                 run_fold(fold, tmp)
     if args.fold is None:

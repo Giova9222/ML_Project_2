@@ -42,22 +42,21 @@ def train(k):
     Reuses the main CV split, data augmentation, and validation schedule, patching
     'WindowTransformer' with 'ConstantNoise'.
     """
-    # Verify CUDA availability and set deterministic seeds
     if not torch.cuda.is_available():
         raise RuntimeError("Training needs CUDA")
     args = config(k)
     names = wt.run_names(args)
     wt.seed_everything(args.seed)
 
-    # Recreate the CV split, verify it matches the reported run, and load train and validation data
     split = wt.make_split(names.split, args.split_seed, k)
     wt.check_split(split, k, args.split_seed)
-    folders = [f"{names.split}/train/{ds}" for ds in wt.ALL]
-    val = wt.load_recordings([f"{names.split}/val/{ds}" for ds in split["val"]], EDGE, WIN)
-    X, Y, noise, _ = wt.load_training_set(names.cache, folders, int(wt.CASCADE_SAMPLES / len(folders)),
-                                           args.max_windows, WIN)
+    train_folders = [f"{names.split}/train/{ds}" for ds in wt.ALL]
+    val_folders = [f"{names.split}/val/{ds}" for ds in split["val"]]
+    val = wt.load_recordings(val_folders, EDGE, WIN)
+    per_dataset = int(wt.CASCADE_SAMPLES / len(train_folders))
+    X, Y, noise, _ = wt.load_training_set(names.cache, train_folders, per_dataset, args.max_windows, WIN)
 
-    # Train ablation members using the original training loop and save weights separately
+    # same training loop as the main run, with the model class swapped
     weights = OUT / "weights"
     weights.mkdir(parents=True, exist_ok=True)
     names.model_path = str(weights / f"fold{k}.pt")
@@ -68,11 +67,12 @@ def train(k):
     if not alive:
         raise RuntimeError("No valid members")
 
-    # Run ensemble inference on test recordings, trim edges, and save predictions
-    test = wt.load_recordings([f"{names.split}/test/{ds}" for ds in split["test"]], EDGE, WIN)
+    test_folders = [f"{names.split}/test/{ds}" for ds in split["test"]]
+    test = wt.load_recordings(test_folders, EDGE, WIN)
     preds, targets, neurons = [], [], []
     for name, _, trace, target, _ in test:
-        pred = np.mean([wt.predict_transformer(m, trace) for m in alive], axis=0)
+        member_preds = [wt.predict_transformer(m, trace) for m in alive]
+        pred = np.mean(member_preds, axis=0)
         preds.append(wt.trim(pred, EDGE))
         targets.append(wt.trim(target, EDGE))
         neurons.append(np.repeat(name, len(preds[-1])))
@@ -87,7 +87,6 @@ def summary():
     Evaluates overall, indicator-family, and noise-range subsets on identical test frames and
     writes 'results/noise_ablation/summary.csv'.
     """
-    # Load aligned predictions per fold and accumulate paired neuron correlations by group
     from analysis.cross_validation import NOISE_RANGES
     groups = ["All", "GCaMP6", "GCaMP8", "Above 7", *NOISE_RANGES]
     scores = {g: [] for g in groups}
@@ -101,28 +100,37 @@ def summary():
                 raise ValueError("Inconsistent noise level")
             print(f"fold {k}: {ab['members']} ablation members")
             fixed, normal = ab["constant"], ref["transformer"]
-        masks = {"All": noise <= BROKEN, "Above 7": (noise > 7) & (noise <= BROKEN)}     # broken trials excluded
-        masks.update({g: rule(noise) for g, rule in NOISE_RANGES.items()})
+
+        # broken trials excluded
+        masks = {"All": noise <= BROKEN, "Above 7": (noise > 7) & (noise <= BROKEN)}
+        for g, rule in NOISE_RANGES.items():
+            masks[g] = rule(noise)
+
         for label, mask in masks.items():
-            a = neuron_scores(n, y, fixed, mask)
-            b = neuron_scores(n, y, normal, mask)
-            both = [i for i in a if np.isfinite(a[i]) and np.isfinite(b[i])]
-            for g in (["All", "GCaMP6", "GCaMP8"] if label == "All" else [label]):
+            const = neuron_scores(n, y, fixed, mask)
+            full = neuron_scores(n, y, normal, mask)
+            both = [i for i in const if np.isfinite(const[i]) and np.isfinite(full[i])]
+            if label == "All":
+                subgroups = ["All", "GCaMP6", "GCaMP8"]
+            else:
+                subgroups = [label]
+            for g in subgroups:
                 ids = [i for i in both if g == label or INDICATOR[i[:4]].startswith(g)]
                 if not ids:
                     raise ValueError(f"fold {k}: no paired scores for {g}")
-                scores[g].append([np.mean([a[i] for i in ids]), np.mean([b[i] for i in ids]), len(ids)])
+                const_mean = np.mean([const[i] for i in ids])
+                full_mean = np.mean([full[i] for i in ids])
+                scores[g].append([const_mean, full_mean, len(ids)])
 
-    # Aggregate fold means, gains, and SDs, then write and print summary.csv
     with (OUT / "summary.csv").open("w", newline="") as f:
         writer = csv.writer(f)
         writer.writerow(["group", "neurons", "constant", "original", "gain", "gain_sd",
                          "gain_fold0", "gain_fold1", "gain_fold2", "gain_fold3"])
         for group, rows in scores.items():
-            a, b, count = np.array(rows).T
-            diff = b - a
-            values = [a.mean(), b.mean(), diff.mean(), diff.std(ddof=1), *diff]
-            writer.writerow([group, int(count.sum()), *[f"{v:.4f}" for v in values]])
+            const, full, count = np.array(rows).T
+            gain = full - const
+            values = [const.mean(), full.mean(), gain.mean(), gain.std(ddof=1)] + list(gain)
+            writer.writerow([group, int(count.sum())] + [f"{v:.4f}" for v in values])
     print((OUT / "summary.csv").read_text())
 
 
