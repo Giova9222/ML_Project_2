@@ -215,7 +215,7 @@ CASCADE), so most of the mapping is non-linear.
 
 \subsection{Held-out datasets}
 In leave-one-dataset-out (Fig.~\ref{fig:lodo}), both models lose some accuracy on a held-out dataset
-(CASCADE 0.826, transformer 0.840, correlation per neuron over the 233 neurons), and the gain of the
+(CASCADE 0.826, transformer 0.840, correlation per neuron over the 233 neurons), thus the gain of the
 transformer grows to $+0.0137$: it is better on 146 of the 233 neurons ($p< 10^{-9}$) and on 7 of the 11 held-out datasets, with one tie
 (DS15). Again the gain is largest on GCaMP8 ($+0.012$ to $+0.031$ on DS30--DS32); the three datasets
 where CASCADE is better are small GCaMP6s datasets (6--9 neurons).
@@ -259,11 +259,8 @@ noise level (Table~\ref{tab:noise}, Fig.~\ref{fig:noise}; three broken recording
 \end{table}
 
 On recordings cleaner than the training range, the two models are equal. Inside it, the transformer's
-advantage appears only at the noisier levels 4--7, where it is positive in every fold. Between 7 and 11.3,
-above the nominal range but within the levels covered by the augmentation, the gap reaches $+0.037$,
-positive in every fold: CASCADE has no ensemble above level 7 and must extrapolate, while the transformer's
-single network has seen these levels through its noise token thanks to augmentation. Above 11.3 the transformer is still ahead,
-but on only 7 neurons and with a large spread. All 33 neurons above level 7 are GCaMP8, where the transformer is generally stronger; within GCaMP8 alone, however, the gap still rises with noise ($-0.005$ at 2--4, $+0.015$ at 4--7), so it follows the noise level and not only the indicator.
+advantage appears only at the noisier levels 4--7, where it is positive in every fold. Between 7 and 11.3 the gap reaches $+0.037$,
+positive in every fold: CASCADE has no ensemble above level 7 and must extrapolate, while the transformer's single network has seen these levels through its noise token thanks to augmentation. Above 11.3 where no model has seen comparable noise levels the transformer is still ahead, but with a large spread. All 33 neurons above level 7 are GCaMP8, where the transformer is generally stronger; within GCaMP8 alone, however, the gap still rises with noise ($-0.005$ at 2--4, $+0.015$ at 4--7), so it follows the noise level and not only the indicator.
 
 \subsection{Spike counts}
 To test spike counting, we integrate the predicted rate over 1\,s windows containing exactly 0, 1, 2 or 3 true
@@ -289,13 +286,12 @@ CASCADE's protocol is slightly but consistently better than CASCADE, mostly than
 held-out datasets, the two situations a user of a pretrained model faces.
 
 \textbf{Limitations.} (i)~Neither model receives the calcium indicator, although experimenters always know it and could potentially increase predictive performance. Giving the indicator to both models would require changes to CASCADE's preprocessing and is left
-for future work. (ii)~The test recordings contain almost no spike-free trials, so false positives were measured
+for future projects. (ii)~The test recordings contain almost no spike-free trials, so false positives were measured
 only in silent windows between spikes. (iii)~Correlation ignores amplitude, which MSE only partly captures.
 (iv)~Following CASCADE, all traces are resampled to 7.5\,Hz, so finer timing available in faster recordings is
-discarded. (v)~All recordings above the nominal noise range are GCaMP8, so noise and indicator are partly
-confounded. The noise-token ablation (Appendix~A) compares models on the same neurons, and there the
-token helps most above level 7 ($+0.030$), which points to the noise level; noisy GCaMP6 recordings
-would still be needed to confirm it.
+discarded. (v) All test recordings above the nominal noise range are GCaMP8, so noise level and indicator are partly confounded. The noise-token ablation (Appendix A) suggests that the noise level matters by itself: fixing the token lowers correlation by 0.030 on recordings above level 7, against 0.009 on GCaMP8 neurons overall. Noisy GCaMP6 recordings would be needed to confirm it.
+
+
 
 \section{Conclusion}
 A compact window transformer trained on CASCADE's data and preprocessing has a small but systematic gain compared to CASCADE on GCaMP6/8 neurons, with the gain concentrated on the fast GCaMP8 indicators, a lower error in every fold, and a
