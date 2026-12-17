@@ -34,9 +34,9 @@ gap grows on datasets left out of training ($+0.014$) and on recordings above th
 
 \section{Introduction}
 
-Studying how neural circuits drive behaviour requires recording many neurons in living animals. Calcium imaging is the main technique for doing so with a microscope: neurons express a fluorescent
+Studying how neural circuits drive behaviour requires recording many neurons in living animals. Calcium imaging is the main technique using microscopy: neurons express a fluorescent
 indicator, such as GCaMP6~\cite{chen2013} or GCaMP8~\cite{zhang2023}, whose brightness rises after each
-spike. The recorded signal, $\Delta F/F$ (the change in fluorescence relative to its baseline), is slow and noisy, as a spike's transient lasts hundreds of milliseconds and nearby spikes merge, so spike rates must be inferred from it, a problem that limits downstream analyses.
+spike. The recorded signal, $\Delta F/F$ (the change in fluorescence relative to its baseline), is slow and noisy. A spike's transient can last up to hundreds of milliseconds which can cause nearby spikes to "merge". This results in spikes rates having to be inferred from it the raw signal, a problem that limits downstream analyses.
 
 Classical methods such as OASIS~\cite{friedrich2017} invert a model of fixed calcium decay; they need no
 training data but fit some indicators better than others. CASCADE~\cite{rupprecht2021}, a convolutional
@@ -44,18 +44,17 @@ network trained on recordings with simultaneous electrophysiology, is the superv
 applies to new recordings without retraining.
 
 We ask whether a transformer trained on the same data and preprocessing can do better.
-Our contributions are:
+Our objectives are:
 \begin{itemize}\setlength{\itemsep}{0pt}\setlength{\topsep}{2pt}
- \item A window transformer that reads 2.1\,s of $\Delta F/F$, with the noise level of the trace (Section~\ref{sec:data}) as an extra token.
-  \item A 4-fold cross-validation over 233 neurons against CASCADE retrained on the same neurons: the
-        transformer is slightly but consistently better ($+0.008$) and trains in less than half the time.
-  \item A leave-one-dataset-out evaluation, where the advantage grows on datasets never seen in training.
-  \item An analysis by noise level: on recordings noisier than the training range, CASCADE degrades
-        and the gap reaches $+0.037$ (levels 7--11.3).
-  \item A spike-count analysis: both models overestimate counts, the transformer less, with fewer false
-        spikes in silent periods.
+  \item A model more accurate and faster to train than CASCADE: a window transformer that reads 2.1\,s
+        of $\Delta F/F$ and the trace's noise level (\hyperref[par:noise]{Section~\ref*{sec:data}, ``Noise level''}). Over 233 neurons it is
+        slightly but consistently better ($+0.008$) and trains in less than half the time.
+  \item Generalisation to unseen datasets: in leave-one-dataset-out, its advantage grows.
+  \item Performance across noise levels: above the training range, CASCADE degrades and the gap reaches
+        $+0.037$ (levels 7--11.3).
+  \item Spike counting: both models overestimate counts, the transformer less, with fewer false spikes
+        in silent periods.
 \end{itemize}
-
 % =====================================================================
 \begin{figure*}[b]
   \centering
@@ -70,7 +69,7 @@ Our contributions are:
 
 \textbf{Ground truth.} We use the CASCADE database: 25 datasets (DS02--DS21, DS28--DS32): 376 neurons with simultaneous $\Delta F/F$ and electrophysiological recordings, across dyes and genetically encoded indicators, in mouse and zebrafish.
 
-\textbf{Noise level.} We use CASCADE's calculation to obtain noise levels~\cite{rupprecht2021},
+\phantomsection\label{par:noise}\textbf{Noise level.} We use CASCADE's calculation to obtain noise levels~\cite{rupprecht2021},
 $\nu = 100 \cdot \mathrm{median}_t\,|x_{t+1}-x_t|/\sqrt{f_s}$, where $x$ is the $\Delta F/F$ trace and $f_s$ the
 frame rate. It measures the frame-to-frame noise of a trace and is computed from the trace alone, so it is
 available for any new recording. CASCADE trains one model per level and, at test time, uses the ensemble of the
@@ -101,14 +100,15 @@ or preparation.
 
 \textbf{Metrics.} The main metric is the Pearson correlation between predicted and smoothed true rate per neuron,
 averaged over neurons. The first and last 32 frames of each trial, where CASCADE's
-64-frame window gives no prediction, are excluded for all models, as are three broken trials (noise level above 50, Appendix~B). MSE on the rate considers amplitude, which correlation ignores. We report mean $\pm$ standard deviation over the four folds. Because all models are scored on the same neurons, we also report the paired difference to CASCADE, computed fold by fold, which removes the variation in difficulty between folds. Paired comparisons over neurons use a two sided Wilcoxon signed rank test.
+64-frame window gives no prediction, are excluded for all models, as are three broken trials (noise level above 50, \hyperref[app:sanity]{Appendix~B}). MSE on the rate considers amplitude, which correlation ignores. We report mean $\pm$ standard deviation over the four folds. Because all models are scored on the same neurons, we also report the paired difference to CASCADE, computed fold by fold, which removes the variation in difficulty between folds. Paired comparisons over neurons use a two sided Wilcoxon signed rank test.
 
 % =====================================================================
 \section{Methods}\label{sec:methods}
 
 \textbf{Window transformer.} For every frame $t$ the model (Fig.~\ref{fig:arch}) reads 16 frames of $\Delta F/F$
-centred on $t$ (2.1\,s) and predicts the rate at $t$. A convolutional stem (two Conv1d layers, kernel 5, GELU) maps
-each frame to a $d = 64$ token, capturing the local rise and decay of the transient. Sinusoidal positions are added, and the noise level $\nu$ (Section~\ref{sec:data}) is projected to an extra
+centred on $t$ (2.1\,s), together with the noise level $\nu$ of the trace
+(\hyperref[par:noise]{Section~\ref*{sec:data}, ``Noise level''}), and predicts the rate at $t$. A convolutional stem (two Conv1d layers, kernel 5, GELU) maps
+each frame to a $d = 64$ token, capturing the local rise and decay of the transient. Sinusoidal positions are added, and the noise level $\nu$ is projected to an extra
 \emph{noise token}, so that one model covers all noise levels where CASCADE trains one per level. Three transformer encoder layers (8 heads,feed-forward $4d$, dropout 0.2) follow, and a linear head on the center token gives the rate, with a leaky ReLU (slope 0.01) during training and a ReLU at prediction. The model has about 0.2M parameters. Fig.~\ref{fig:traces} shows its input and output on a test trial.
 
 \begin{figure}[H]
@@ -137,7 +137,7 @@ trained on the same windows at noise levels 2--7, with its penalty chosen on the
 \textbf{Design choices.} During development (exploratory trials), models were tested on two whole held-out datasets chosen to be as
 different as possible: DS04 (synthetic dye OGB-1, zebrafish, 15 neurons) and DS09 (genetic indicator GCaMP6f,
 mouse V1, 11 neurons). Validation used DS05, and CASCADE was retrained on the same data. An option was kept if it
-improved correlation on both test sets, and between options that scored alike we kept the cheaper one.
+improved correlation on both test sets, and between options that scored alike we kept the one with less parameters.
 Table~\ref{tab:design} summarises the options tried.
 
 \begin{table}[H]
@@ -171,7 +171,7 @@ short window. Ten members scored like five at twice the cost.
 % =====================================================================
 \section{Results}
 
-\subsection{Transformer vs CASCADE}
+\subsection{Slightly better than CASCADE, faster to train}
 Table~\ref{tab:main} compares the three models over the four folds, and Fig.~\ref{fig:results} breaks the gain
 down by indicator.
 
@@ -213,7 +213,7 @@ against 1.5 billion for CASCADE's 30 networks (6 noise levels $\times$ 5, 10 epo
 The linear ridge on the same windows is far below both networks (0.765, $-0.073 \pm 0.017$ against
 CASCADE), so most of the mapping is non-linear.
 
-\subsection{Held-out datasets}
+\subsection{The gain grows on unseen, held-out datasets}
 In leave-one-dataset-out (Fig.~\ref{fig:lodo}), both models lose some accuracy on a held-out dataset
 (CASCADE 0.826, transformer 0.840, correlation per neuron over the 233 neurons), thus the gain of the
 transformer grows to $+0.0137$: it is better on 146 of the 233 neurons ($p< 10^{-9}$) and on 7 of the 11 held-out datasets, with one tie
@@ -228,7 +228,7 @@ where CASCADE is better are small GCaMP6s datasets (6--9 neurons).
   \label{fig:lodo}
 \end{figure}
 
-\subsection{Noise levels outside the training range}\label{sec:noise}
+\subsection{The transformer performs better at higher noise levels}\label{sec:noise}
 Both models are trained on the same traces at noise levels 2--7, and test recordings are scored at their natural
 noise level (Table~\ref{tab:noise}, Fig.~\ref{fig:noise}; three broken recordings with noise above 50 are excluded)
 \begin{figure}[H]
@@ -262,7 +262,7 @@ On recordings cleaner than the training range, the two models are equal. Inside 
 advantage appears only at the noisier levels 4--7, where it is positive in every fold. Between 7 and 11.3 the gap reaches $+0.037$,
 positive in every fold: CASCADE has no ensemble above level 7 and must extrapolate, while the transformer's single network has seen these levels through its noise token thanks to augmentation. Above 11.3 where no model has seen comparable noise levels the transformer is still ahead, but with a large spread. All 33 neurons above level 7 are GCaMP8, where the transformer is generally stronger; within GCaMP8 alone, however, the gap still rises with noise ($-0.005$ at 2--4, $+0.015$ at 4--7), so it follows the noise level and not only the indicator.
 
-\subsection{Spike counts}
+\subsection{Both models systematically overestimate spike counts} 
 To test spike counting, we integrate the predicted rate over 1\,s windows containing exactly 0, 1, 2 or 3 true
 spikes, with no other spike within 0.4\,s on either side (Fig.~\ref{fig:counts}). On average, both models'
 estimates rise with the true count but overestimate it, the transformer slightly less, and it predicts fewer
@@ -289,7 +289,7 @@ held-out datasets, the two situations a user of a pretrained model faces.
 for future projects. (ii)~The test recordings contain almost no spike-free trials, so false positives were measured
 only in silent windows between spikes. (iii)~Correlation ignores amplitude, which MSE only partly captures.
 (iv)~Following CASCADE, all traces are resampled to 7.5\,Hz, so finer timing available in faster recordings is
-discarded. (v) All test recordings above the nominal noise range are GCaMP8, so noise level and indicator are partly confounded. The noise-token ablation (Appendix A) suggests that the noise level matters by itself: fixing the token lowers correlation by 0.030 on recordings above level 7, against 0.009 on GCaMP8 neurons overall. Noisy GCaMP6 recordings would be needed to confirm it.
+discarded. (v) All test recordings above the nominal noise range are GCaMP8, so noise level and indicator are partly confounded. The noise token ablation (\hyperref[app:ablation]{Appendix~A}) suggests that the noise level matters by itself: fixing the token lowers correlation by 0.030 on recordings above level 7, against 0.009 on GCaMP8 neurons overall. Noisy GCaMP6 recordings would be needed to confirm it.
 
 
 
@@ -326,7 +326,7 @@ itself is the limited ground truth, with few neurons per indicator recorded in s
 
 \appendix
 
-\section*{Appendix A: Noise-token ablation}
+\section*{Appendix A: Noise-token ablation}\phantomsection\label{app:ablation}
 To measure the role of the noise token, we retrained the transformer in all four folds with the same
 splits, data, augmentation and early stopping, but with the token fixed at level 4.5 (the middle of the
 training range) for every window. Table~\ref{tab:ablation} compares it with the full model on the same
@@ -359,7 +359,7 @@ The noise token improves correlation in every fold, most on recordings outside t
 (below 2 and above 7). Without it, the transformer is slightly below CASCADE (0.835 vs 0.838), so its
 gain over CASCADE comes from conditioning on the noise level.
 
-\section*{Appendix B: Sanity checks}
+\section*{Appendix B: Sanity checks}\phantomsection\label{app:sanity}
 \begin{itemize}\setlength{\itemsep}{3pt}
     \item \textbf{DS09 used during development.} During development, DS04 and DS09 were the test sets used
         to choose the architecture (Section~\ref{sec:methods}). DS04 is not among the final test datasets,
@@ -391,7 +391,7 @@ gain over CASCADE comes from conditioning on the noise level.
   \item \textbf{Noise and indicator.} All 33 test neurons with trials above noise level 7 are GCaMP8, so
         the noise analysis (Section~\ref{sec:noise}) cannot fully separate the effect of noise from that
         of the indicator. Two results point to noise: within GCaMP8 the gain still rises with noise, and
-        the noise-token ablation (Appendix~A), which compares models on the same neurons, gains most
+        the noise token ablation (\hyperref[app:ablation]{Appendix~A}), which compares models on the same neurons, gains most
         above level 7.
 \end{itemize}
 
