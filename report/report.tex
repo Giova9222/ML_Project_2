@@ -36,7 +36,7 @@ gap grows on datasets left out of training ($+0.014$) and on recordings above th
 
 Studying how neural circuits drive behaviour requires recording many neurons in living animals. Calcium imaging is the main technique using microscopy: neurons express a fluorescent
 indicator, such as GCaMP6~\cite{chen2013} or GCaMP8~\cite{zhang2023}, whose brightness rises after each
-spike. The recorded signal, $\Delta F/F$ (the change in fluorescence relative to its baseline), is slow and noisy. A spike's transient can last up to hundreds of milliseconds which can cause nearby spikes to "merge". This results in spikes rates having to be inferred from the raw signal, a problem that limits downstream analyses.
+spike. The recorded signal, $\Delta F/F$ (the change in fluorescence relative to its baseline), is slow and noisy. A spike's transient can last up to hundreds of milliseconds which can cause nearby spikes to "merge". This results in spike rates having to be inferred from the raw signal, a problem that limits downstream analyses.
 
 Classical methods such as OASIS~\cite{friedrich2017} invert a model of fixed calcium decay; they need no
 training data but fit some indicators better than others. CASCADE~\cite{rupprecht2021}, a convolutional
